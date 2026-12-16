@@ -40,14 +40,14 @@
   }
   var mount = document.getElementById('loaf-viewer');
   load().then(function (text) {
-    var config = LoafOptions.parseImport(text);
+    var config = LoafOptions.parseImport(text, q['current-meeting-list']);
     if (config.loaf_title) {
       document.title = config.loaf_title;
       document.getElementById('loaf-title').textContent = config.loaf_title;
     }
     var v = new LoafViewer(mount, {
       config: config,
-      settingId: q.id || 1,
+      settingId: q['current-meeting-list'] || q.id || 1,
       fontsUrl: 'engine/fonts/',
       wheelchairUrl: 'engine/wheelchair.png',
       autoDownload: q.download === '1',

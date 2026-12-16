@@ -114,12 +114,35 @@ class Loaf_Admin
                 }
                 Loaf_Public::send_json_download($options, $id);
                 break;
+            case 'export_all':
+                if (! Loaf_Settings::current_user_can_manage()) {
+                    wp_die(esc_html__('You may not export meeting lists.', 'loaf'));
+                }
+                $lists = array();
+                foreach (Loaf_Settings::all() as $sid => $sname) {
+                    $so = Loaf_Settings::get($sid);
+                    if (Loaf_Settings::current_user_can_modify($so)) {
+                        $lists[] = array('id' => $sid, 'name' => $sname, 'settings' => $so);
+                    }
+                }
+                Loaf_Public::send_json_download(
+                    array('loaf_export' => 'all', 'loaf_version' => LOAF_VERSION, 'lists' => $lists),
+                    0
+                );
+                break;
             case 'import':
-                if (! Loaf_Settings::current_user_can_modify($options)) {
+                $target = isset($_POST['import_target']) ? sanitize_key(wp_unslash($_POST['import_target'])) : 'replace';
+                if (! in_array($target, array('replace', 'new', 'same'), true)) {
+                    $target = 'replace';
+                }
+                if ($target === 'replace' && ! Loaf_Settings::current_user_can_modify($options)) {
                     wp_die(esc_html__('You may not change this meeting list.', 'loaf'));
                 }
-                $msg = $this->import($id);
-                $redirect = $this->url($id, array('tab' => 'manage', 'loaf_msg' => rawurlencode($msg)));
+                if ($target !== 'replace' && ! Loaf_Settings::current_user_can_manage()) {
+                    wp_die(esc_html__('You may not create meeting lists.', 'loaf'));
+                }
+                list($msg, $first) = $this->import($id, $target);
+                $redirect = $this->url($first ? $first : $id, array('tab' => 'manage', 'loaf_msg' => rawurlencode($msg)));
                 break;
             case 'rename':
                 if (Loaf_Settings::current_user_can_modify($options)) {
@@ -220,42 +243,128 @@ class Loaf_Admin
         return $options;
     }
 
-    private function import(int $id): string
+    /**
+     * Import one or more .json files.
+     *
+     * Each file is a single meeting list (Bread or Loaf export) or an "all
+     * meeting lists" file from Export all. $target says where they go:
+     *   replace - replace this meeting list (one single-list file only);
+     *   new     - every list becomes a new meeting list with the next free number;
+     *   same    - lists from an "all" file keep their numbers (replacing what is
+     *             there); single-list files become new meeting lists.
+     *
+     * @return array{0:string,1:int} message, first meeting list number written (0 if none)
+     */
+    private function import(int $id, string $target): array
     {
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- verified in handle_post()
-        if (empty($_FILES['import_file']['tmp_name']) || ! is_uploaded_file($_FILES['import_file']['tmp_name'])) {
-            return __('Please choose a file to import.', 'loaf');
-        }
-        $name = isset($_FILES['import_file']['name']) ? sanitize_file_name(wp_unslash($_FILES['import_file']['name'])) : '';
-        if (strtolower(pathinfo($name, PATHINFO_EXTENSION)) !== 'json') {
-            return __('Please upload a .json file exported from Loaf or Bread.', 'loaf');
-        }
-        if (filesize($_FILES['import_file']['tmp_name']) > 1000000) {
-            return __('The file is larger than 1 MB.', 'loaf');
-        }
-        $text = (string) file_get_contents($_FILES['import_file']['tmp_name']); // phpcs:ignore
+        $files = $this->uploaded_files('import_file');
         // phpcs:enable
-        while (strpos($text, "\xEF\xBB\xBF") === 0) {
-            $text = substr($text, 3);
+        if (empty($files)) {
+            return array(__('Please choose a file to import.', 'loaf'), 0);
         }
-        $data = json_decode($text, true);
-        if (! is_array($data) || isset($data[0])) {
-            return __('This file is not a meeting list configuration.', 'loaf');
+        $entries = array();
+        $problems = array();
+        foreach ($files as $f) {
+            if (strtolower(pathinfo($f['name'], PATHINFO_EXTENSION)) !== 'json') {
+                /* translators: %s: file name */
+                $problems[] = sprintf(__('%s is not a .json file.', 'loaf'), $f['name']);
+                continue;
+            }
+            if (filesize($f['tmp_name']) > 5 * MB_IN_BYTES) {
+                /* translators: %s: file name */
+                $problems[] = sprintf(__('%s is larger than 5 MB.', 'loaf'), $f['name']);
+                continue;
+            }
+            $text = (string) file_get_contents($f['tmp_name']); // phpcs:ignore
+            while (strpos($text, "\xEF\xBB\xBF") === 0) {
+                $text = substr($text, 3);
+            }
+            $data = json_decode($text, true);
+            $base = trim(preg_replace('/\.json$/i', '', $f['label']));
+            if (is_array($data) && isset($data['loaf_export'], $data['lists']) && $data['loaf_export'] === 'all' && is_array($data['lists'])) {
+                foreach ($data['lists'] as $l) {
+                    if (is_array($l) && isset($l['settings']) && is_array($l['settings'])) {
+                        $entries[] = array(
+                            'id' => isset($l['id']) ? intval($l['id']) : 0,
+                            'name' => isset($l['name']) ? sanitize_text_field((string) $l['name']) : $base,
+                            'settings' => $l['settings'],
+                        );
+                    }
+                }
+                continue;
+            }
+            if (! is_array($data) || isset($data[0])) {
+                /* translators: %s: file name */
+                $problems[] = sprintf(__('%s is not a meeting list configuration.', 'loaf'), $f['name']);
+                continue;
+            }
+            if (isset($data['message']) && count($data) === 1) {
+                $problems[] = $f['name'] . ': ' . sanitize_text_field((string) $data['message']);
+                continue;
+            }
+            $entries[] = array('id' => 0, 'name' => $base, 'settings' => $data);
         }
-        if (isset($data['message']) && count($data) === 1) {
-            return (string) $data['message'];
+        if (empty($entries)) {
+            return array(implode(' ', $problems ? $problems : array(__('Nothing to import.', 'loaf'))), 0);
         }
-        if (! current_user_can('unfiltered_html')) {
-            foreach (Loaf_Settings::HTML_KEYS as $k) {
-                if (isset($data[$k])) {
-                    $data[$k] = wp_kses_post((string) $data[$k]);
+        if ($target === 'replace' && count($entries) > 1) {
+            return array(__('That is more than one meeting list. Choose "Add as new meeting lists" or "Use the numbers saved in the file".', 'loaf'), 0);
+        }
+        $done = array();
+        $first = 0;
+        foreach ($entries as $e) {
+            $data = $e['settings'];
+            if (! current_user_can('unfiltered_html')) {
+                foreach (Loaf_Settings::HTML_KEYS as $k) {
+                    if (isset($data[$k])) {
+                        $data[$k] = wp_kses_post((string) $data[$k]);
+                    }
                 }
             }
+            if ($target === 'replace') {
+                $to = $id;
+            } elseif ($target === 'same' && $e['id'] > 0) {
+                $to = $e['id'];
+                if (Loaf_Settings::exists($to) && ! Loaf_Settings::current_user_can_modify(Loaf_Settings::get($to))) {
+                    /* translators: %d: meeting list number */
+                    $problems[] = sprintf(__('Skipped meeting list %d: you may not change it.', 'loaf'), $to);
+                    continue;
+                }
+            } else {
+                $to = Loaf_Settings::next_id();
+            }
+            $data['authors'] = array(get_current_user_id());
+            Loaf_Settings::save($to, $data);
+            if ($target !== 'replace' && $e['name'] !== '') {
+                Loaf_Settings::set_name($to, $e['name']);
+            }
+            $first = $first ? $first : $to;
+            $done[] = $to . ': ' . Loaf_Settings::name($to);
         }
-        $data['authors'] = array(get_current_user_id());
-        Loaf_Settings::save($id, $data);
-        /* translators: %s: file name */
-        return sprintf(__('Imported %s.', 'loaf'), $name);
+        /* translators: %s: list of meeting lists, e.g. "2: North Area, 3: South Area" */
+        $msg = $done ? sprintf(__('Imported %s.', 'loaf'), implode(', ', $done)) : '';
+        return array(trim($msg . ' ' . implode(' ', $problems)), $first);
+    }
+
+    /** Normalize one or many uploaded files under $field into a list of {name, tmp_name}. */
+    private function uploaded_files(string $field): array
+    {
+        // phpcs:disable WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput -- verified in handle_post(); names sanitized below
+        if (empty($_FILES[$field]['tmp_name'])) {
+            return array();
+        }
+        $names = (array) $_FILES[$field]['name'];
+        $tmps = (array) $_FILES[$field]['tmp_name'];
+        // phpcs:enable
+        $out = array();
+        foreach ($tmps as $i => $tmp) {
+            if ($tmp && is_uploaded_file($tmp)) {
+                $raw = wp_unslash((string) ($names[$i] ?? 'import.json'));
+                $out[] = array('name' => sanitize_file_name($raw), 'label' => sanitize_text_field($raw), 'tmp_name' => $tmp);
+            }
+        }
+        return $out;
     }
 
     /* ------------------------------------------------------------------ */
@@ -466,30 +575,49 @@ class Loaf_Admin
     private function manage_tab(int $id, array $o, bool $can): void
     {
         ?>
-        <h2><?php esc_html_e('This configuration', 'loaf'); ?></h2>
+        <div class="loaf-card">
+        <h2><?php esc_html_e('Configuration Manager', 'loaf'); ?></h2>
+        <p><?php esc_html_e('Loaf can support multiple meeting lists. Each meeting list has an integer ID and a text description that help you identify the configuration (or "settings") that will be used to generate the meeting list. The ID of the configuration is used in the link that generates the meeting list (e.g. ?current-meeting-list=2 generates the meeting list with ID 2).', 'loaf'); ?></p>
+
+        <h3><?php esc_html_e('Current Meeting List', 'loaf'); ?></h3>
+        <p><?php esc_html_e('Meeting List ID:', 'loaf'); ?> <strong><?php echo esc_html($id); ?></strong></p>
         <form method="post">
             <?php wp_nonce_field('loaf_rename'); ?>
             <input type="hidden" name="loaf_action" value="rename">
             <input type="hidden" name="current-meeting-list" value="<?php echo esc_attr($id); ?>">
-            <p><?php esc_html_e('Meeting list ID:', 'loaf'); ?> <strong><?php echo esc_html($id); ?></strong>
-            (<?php esc_html_e('used in the link as ?current-meeting-list=', 'loaf'); ?><?php echo esc_html($id); ?>)</p>
-            <p><label><?php esc_html_e('Name:', 'loaf'); ?> <input type="text" name="setting_descr" value="<?php echo esc_attr(Loaf_Settings::name($id)); ?>"></label>
-            <?php submit_button(__('Rename', 'loaf'), 'secondary', 'submit', false); ?></p>
+            <p><label for="loaf-setting-descr"><?php esc_html_e('Configuration Name:', 'loaf'); ?></label>
+            <input type="text" id="loaf-setting-descr" name="setting_descr" value="<?php echo esc_attr(Loaf_Settings::name($id)); ?>">
+            <?php submit_button(__('Save Configuration Name', 'loaf'), 'primary', 'submit', false); ?></p>
         </form>
+
+        <h3><?php esc_html_e('Configuration Selection', 'loaf'); ?></h3>
+        <form method="get">
+            <input type="hidden" name="page" value="<?php echo esc_attr(self::SLUG); ?>">
+            <input type="hidden" name="tab" value="manage">
+            <p><label for="loaf-load-config"><?php esc_html_e('Select Configuration:', 'loaf'); ?></label>
+            <select id="loaf-load-config" name="current-meeting-list">
+                <?php foreach (Loaf_Settings::all() as $sid => $sname) : ?>
+                <option value="<?php echo esc_attr($sid); ?>" <?php selected($sid, $id); ?>><?php echo esc_html($sid . ': ' . $sname); ?></option>
+                <?php endforeach; ?>
+            </select>
+            <?php submit_button(__('Load Configuration', 'loaf'), 'primary', '', false); ?></p>
+        </form>
+        <hr>
         <form method="post" class="loaf-inline">
             <?php wp_nonce_field('loaf_duplicate'); ?>
             <input type="hidden" name="loaf_action" value="duplicate">
             <input type="hidden" name="current-meeting-list" value="<?php echo esc_attr($id); ?>">
-            <?php submit_button(__('Duplicate this configuration', 'loaf'), 'secondary', 'submit', false); ?>
+            <?php submit_button(__('Duplicate Current Configuration', 'loaf'), 'primary', 'submit', false); ?>
         </form>
         <?php if ($id > 1 && $can) : ?>
         <form method="post" class="loaf-inline" onsubmit="return confirm('<?php echo esc_js(__('Delete this configuration? This cannot be undone.', 'loaf')); ?>');">
             <?php wp_nonce_field('loaf_delete'); ?>
             <input type="hidden" name="loaf_action" value="delete">
             <input type="hidden" name="current-meeting-list" value="<?php echo esc_attr($id); ?>">
-            <?php submit_button(__('Delete this configuration', 'loaf'), 'delete', 'submit', false); ?>
+            <?php submit_button(__('Delete Current Configuration', 'loaf'), 'delete', 'submit', false); ?>
         </form>
         <?php endif; ?>
+        </div>
 
         <h2><?php esc_html_e('Export', 'loaf'); ?></h2>
         <p><?php esc_html_e('Download these settings as a .json file. The file has the same format as Bread\'s export, so Bread, Loaf and the Loaf standalone app can all read it.', 'loaf'); ?></p>
@@ -501,14 +629,51 @@ class Loaf_Admin
         </form>
 
         <h2><?php esc_html_e('Import', 'loaf'); ?></h2>
-        <p><?php esc_html_e('Load settings from a .json file exported by Bread (any version) or Loaf. The current settings of this configuration are replaced; export them first if you may want them back.', 'loaf'); ?></p>
-        <form method="post" enctype="multipart/form-data" onsubmit="return confirm('<?php echo esc_js(__('Replace the current settings with the imported file?', 'loaf')); ?>');">
+        <p><?php esc_html_e('Load settings from .json files exported by Bread (any version) or Loaf. You can pick several files at once, or an "all meeting lists" file from Export all below.', 'loaf'); ?></p>
+        <form method="post" enctype="multipart/form-data" class="loaf-import" onsubmit="var t=this.querySelector('input[name=import_target]:checked');return !t||t.value==='new'||confirm(t.value==='replace'?'<?php echo esc_js(__('Replace the current settings of this meeting list with the imported file?', 'loaf')); ?>':'<?php echo esc_js(__('Meeting lists with the same numbers will be replaced. Continue?', 'loaf')); ?>');">
             <?php wp_nonce_field('loaf_import'); ?>
             <input type="hidden" name="loaf_action" value="import">
             <input type="hidden" name="current-meeting-list" value="<?php echo esc_attr($id); ?>">
-            <input type="file" name="import_file" accept=".json,application/json" required>
+            <p><input type="file" name="import_file[]" accept=".json,application/json" multiple required></p>
+            <fieldset>
+                <label style="display:block"><input type="radio" name="import_target" value="replace" checked>
+                <?php
+                /* translators: %d: meeting list number */
+                echo esc_html(sprintf(__('Replace this meeting list (%d) – one file only', 'loaf'), $id));
+                ?></label>
+                <?php if (Loaf_Settings::current_user_can_manage()) : ?>
+                <label style="display:block"><input type="radio" name="import_target" value="new"> <?php esc_html_e('Add as new meeting lists (each file gets the next free number)', 'loaf'); ?></label>
+                <label style="display:block"><input type="radio" name="import_target" value="same"> <?php esc_html_e('Use the numbers saved in an "all meeting lists" file (replaces lists with the same numbers, so links keep working)', 'loaf'); ?></label>
+                <?php endif; ?>
+            </fieldset>
             <?php submit_button(__('Import JSON', 'loaf'), 'primary', 'submit', false); ?>
         </form>
+
+        <?php if (Loaf_Settings::current_user_can_manage()) : ?>
+        <h2><?php esc_html_e('All meeting lists', 'loaf'); ?></h2>
+        <p><?php esc_html_e('Each meeting list has its own number. Change the number at the end of the link to show a different list.', 'loaf'); ?></p>
+        <table class="widefat striped loaf-lists" style="max-width:900px">
+            <thead><tr><th><?php esc_html_e('Number', 'loaf'); ?></th><th><?php esc_html_e('Name', 'loaf'); ?></th><th><?php esc_html_e('Link', 'loaf'); ?></th><th></th></tr></thead>
+            <tbody>
+            <?php foreach (Loaf_Settings::all() as $sid => $sname) : ?>
+                <?php $slink = add_query_arg('current-meeting-list', $sid, home_url('/')); ?>
+                <tr>
+                    <td><?php echo esc_html($sid); ?></td>
+                    <td><a href="<?php echo esc_url($this->url($sid)); ?>"><?php echo esc_html($sname); ?></a></td>
+                    <td><a href="<?php echo esc_url($slink); ?>" target="_blank" rel="noopener"><code><?php echo esc_html($slink); ?></code></a></td>
+                    <td><?php echo $sid === $id ? esc_html__('(editing)', 'loaf') : ''; ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+        <form method="post" style="margin-top:12px">
+            <?php wp_nonce_field('loaf_export_all'); ?>
+            <input type="hidden" name="loaf_action" value="export_all">
+            <input type="hidden" name="current-meeting-list" value="<?php echo esc_attr($id); ?>">
+            <?php submit_button(__('Export all meeting lists', 'loaf'), 'secondary', 'submit', false); ?>
+            <span class="description"><?php esc_html_e('One .json file with every list, its name and its number. Import it on another site with "Use the numbers saved in the file" to keep the same links.', 'loaf'); ?></span>
+        </form>
+        <?php endif; ?>
         <?php
     }
 }

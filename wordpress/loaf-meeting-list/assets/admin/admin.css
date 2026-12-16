@@ -7,3 +7,4 @@
 .loaf-sb-list label{display:block;margin:2px 0}
 .loaf-inline{display:inline-block;margin-right:8px}
 .loaf-admin .wp-editor-wrap{max-width:900px}
+.loaf-card{background:#fff;border:1px solid #dcdcde;padding:4px 16px 16px;max-width:900px;margin:12px 0}.loaf-card h2{color:#2271b1;font-weight:400}.loaf-card label{margin-right:6px}.loaf-card input[type=text]{min-width:220px}

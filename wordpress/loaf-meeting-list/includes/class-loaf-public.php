@@ -59,7 +59,7 @@ class Loaf_Public
 
     public static function send_json_download(array $data, int $id): void
     {
-        $blogname = str_replace(' - ', ' ', get_option('blogname') . '-' . Loaf_Settings::name($id));
+        $blogname = str_replace(' - ', ' ', get_option('blogname') . '-' . ($id > 0 ? Loaf_Settings::name($id) : 'all-meeting-lists'));
         $blogname = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($blogname)), '-');
         $file = $blogname . gmdate('m-d-Y') . '.json';
         $json = wp_json_encode($data);
