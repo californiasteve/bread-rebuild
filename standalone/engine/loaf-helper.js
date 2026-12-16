@@ -24,6 +24,14 @@
     ['weekday_area', 'Weekday and area'], ['weekday_city', 'Weekday and city'], ['weekday_county', 'Weekday and county'],
     ['user_defined', 'User defined (type the fields)']];
 
+  // "clock|time_option|remove_space": how meeting times print. End times come from each meeting's duration_time.
+  var TIMES = [
+    ['12|1|0', '8:00 PM (start time)'], ['24|1|0', '20:00 (start time)'],
+    ['12|2|1', '8:00PM-9:00PM (start - end)'], ['12|2|0', '8:00 PM - 9:00 PM (start - end)'],
+    ['24|2|1', '20:00-21:00 (start - end)'], ['24|2|0', '20:00 - 21:00 (start - end)'],
+    ['12|3|0', '8 - 9 PM (start - end, short)']
+  ];
+
   var SIZES = { letter: 'Letter (8.5 x 11 in)', legal: 'Legal (8.5 x 14 in)', ledger: 'Ledger / Tabloid (11 x 17 in)', A4: 'A4', A5: 'A5' };
 
   // Starting look when there is no file to start from (matches the standalone example).
@@ -39,7 +47,7 @@
   var DEFAULTS = {
     template: '',
     title: '', server: '', bodies: [], recurse: true,
-    paper: 'tri', paperSize: '', fontSize: 9, sort: 'day', mainGroup: 'day', subGroup: '', lang: 'en', weekStart: '1', clock: '12',
+    paper: 'tri', paperSize: '', fontSize: 9, sort: 'day', mainGroup: 'day', subGroup: '', lang: 'en', weekStart: '1', clock: '12', times: '',
     fpImage: '', fpImageWidth: '60', fpName: '', fpSubtitle: 'Meeting List', fpDate: true, fpHelpline: '', fpWebsite: '', fpMessage: '', fpCities: false,
     headColor: '#000000',
     csFormats: true, csPhones: true, csPhoneLines: 24, csNotesTitle: '', csNotes: '', csHtml: '',
@@ -172,7 +180,8 @@
       c.main_grouping = String(a.mainGroup || 'day').trim();
       c.subgrouping = String(a.subGroup || '').trim();
     }
-    c.time_clock = a.clock;
+    var tm = String(a.times || (a.clock === '24' ? '24|1|0' : '12|1|0')).split('|');
+    c.time_clock = tm[0]; c.time_option = Number(tm[1]) || 1; c.remove_space = tm[2] === '1';
     c.weekday_language = a.lang || 'en';
     c.weekday_start = String(a.weekStart || '1');
     c.header_background_color = a.headColor;
@@ -284,7 +293,8 @@
     var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     var startSel = h('select', {}, DAYS.map(function (d, i) { return h('option', { value: String(i + 1), text: d }); }));
     sortSel.addEventListener('change', function () { userBox.hidden = sortSel.value !== 'user_defined'; });
-    var clockSel = h('select', {}, [h('option', { value: '12', text: '7:00 PM' }), h('option', { value: '24', text: '19:00' })]);
+    if (!a.times) a.times = a.clock === '24' ? '24|1|0' : '12|1|0';
+    var clockSel = h('select', {}, TIMES.map(function (x) { return h('option', { value: x[0], text: x[1] }); }));
     var sizeIn = h('input', { type: 'number', min: 6, max: 14, step: 0.5 });
     var tplSel = h('select', {});
     if (this.base && String(this.base.meeting_template_content || '').trim()) tplSel.appendChild(h('option', { value: '', text: 'Keep the layout from my file' }));
@@ -300,7 +310,7 @@
       this.field('template', 'How each meeting looks', tplSel, 'Time | Meeting puts the time on the left and the group, place and formats on the right.'),
       h('div', { class: 'lh-row' }, [
         this.field('sort', 'Group meetings by', sortSel),
-        this.field('clock', 'Show times like', clockSel),
+        this.field('times', 'Show times like', clockSel, 'End times use each meeting\u2019s duration from the BMLT server.'),
         this.field('fontSize', 'Text size (points)', sizeIn, '9 fits most lists. Use 8 or 8.5 if the list runs long.')
       ]),
       userBox,
@@ -439,6 +449,8 @@
     if (c.weekday_language) a.lang = c.weekday_language;
     if (c.weekday_start) a.weekStart = String(c.weekday_start);
     if (c.time_clock === '12' || c.time_clock === '24') a.clock = c.time_clock;
+    var key = (c.time_clock === '24' ? '24' : '12') + '|' + (String(c.time_option || 1)) + '|' + (c.remove_space ? '1' : '0');
+    a.times = TIMES.some(function (x) { return x[0] === key; }) ? key : (key.slice(0, 5) + '0');
     if (/^#[0-9a-f]{6}$/i.test(c.header_background_color || '')) a.headColor = c.header_background_color;
     a.keepFront = !!c.front_page_content;
     a.keepCustom = !!c.custom_section_content;
