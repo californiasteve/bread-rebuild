@@ -44,16 +44,28 @@
       return r.render(items);
     }).then(function (res) {
       res.meetingCount = gen.meetingCount;
+      var sbId = (options.service_bodies || [])[0];
+      var sb = sbId !== undefined ? bmlt.serviceBody(sbId) : null;
+      res.serviceBodyName = (sb && sb.name) || '';
+      res.createdAt = new Date();
+      res.fileName = fileName(args.settingId, res.serviceBodyName, res.createdAt);
       res.ms = Date.now() - t0;
       res.options = options;
       return res;
     });
   }
 
-  function fileName(settingId) {
-    var d = new Date();
+  /**
+   * Download name: "<service body>-YYYY-MM-DD-HHMM.pdf" (local time of the
+   * browser that made the PDF). Without a service body name it falls back to
+   * "meetinglist_<id>".
+   */
+  function fileName(settingId, serviceBodyName, date) {
+    var d = date || new Date();
     var p = function (n) { return (n < 10 ? '0' : '') + n; };
-    return 'meetinglist_' + (settingId || 1) + '_' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '.pdf';
+    var base = String(serviceBodyName || '').replace(/[\\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!base) base = 'meetinglist_' + (settingId || 1);
+    return base + '-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.pdf';
   }
 
   function download(blob, name) {

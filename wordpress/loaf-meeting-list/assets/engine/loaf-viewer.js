@@ -85,6 +85,7 @@
     var t = this.transport();
     return root.LoafEngine.generate({
       config: cfg.config,
+      settingId: cfg.settingId,
       fontsUrl: cfg.fontsUrl,
       wheelchairUrl: cfg.wheelchairUrl,
       query: cfg.query || root.LoafEngine.queryParams(),
@@ -103,7 +104,9 @@
   };
 
   Viewer.prototype.fileName = function () {
-    return this.cfg.fileName || root.LoafEngine.fileName(this.cfg.settingId);
+    if (this.cfg.fileName) return this.cfg.fileName;
+    if (this.result && this.result.fileName) return this.result.fileName;
+    return root.LoafEngine.fileName(this.cfg.settingId);
   };
 
   Viewer.prototype.show = function (res) {
@@ -142,7 +145,7 @@
     var self = this, cfg = this.cfg;
     btn.disabled = true;
     btn.textContent = 'Saving…';
-    return fetch(restUrl(cfg.restUrl, 'pdf/' + cfg.settingId), {
+    return fetch(restUrl(cfg.restUrl, 'pdf/' + cfg.settingId, { name: this.fileName() }), {
       method: 'POST', credentials: 'same-origin',
       headers: { 'X-WP-Nonce': cfg.nonce, 'Content-Type': 'application/pdf' },
       body: this.result.blob
