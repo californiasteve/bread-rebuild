@@ -12,11 +12,13 @@
   var STORE = 'loaf-helper-v1';
 
   var PAPER = {
-    tri: { label: 'Tri-fold', note: 'Letter paper, landscape, folded in three (3 columns).', set: { page_size: 'letter', page_fold: 'tri', page_orientation: 'L' } },
-    quad: { label: 'Quad-fold', note: 'Legal paper, landscape, folded in four (4 columns).', set: { page_size: 'legal', page_fold: 'quad', page_orientation: 'L' } },
-    half: { label: 'Booklet', note: 'Letter paper folded in half into a booklet. Pages print in booklet order.', set: { page_size: 'letter', page_fold: 'half', page_orientation: 'P' } },
-    full: { label: 'Full page', note: 'Plain letter pages, portrait, 2 columns. Good for reading on screen.', set: { page_size: 'letter', page_fold: 'full', page_orientation: 'P', booklet_columns: 2 } }
+    tri: { label: 'Tri-fold', note: 'Landscape, folded in three (3 columns). Usually letter paper.', set: { page_size: 'letter', page_fold: 'tri', page_orientation: 'L' } },
+    quad: { label: 'Quad-fold', note: 'Landscape, folded in four (4 columns). Usually legal paper.', set: { page_size: 'legal', page_fold: 'quad', page_orientation: 'L' } },
+    half: { label: 'Booklet', note: 'Sheets folded in half into a booklet. Pages print in booklet order.', set: { page_size: 'letter', page_fold: 'half', page_orientation: 'P' } },
+    full: { label: 'Full page', note: 'Plain portrait pages, 2 columns. Good for reading on screen.', set: { page_size: 'letter', page_fold: 'full', page_orientation: 'P', booklet_columns: 2 } }
   };
+
+  var SIZES = { letter: 'Letter (8.5 x 11 in)', legal: 'Legal (8.5 x 14 in)', ledger: 'Ledger / Tabloid (11 x 17 in)', A4: 'A4', A5: 'A5' };
 
   // Starting look when there is no file to start from (matches the standalone example).
   var STARTER = {
@@ -31,7 +33,7 @@
   var DEFAULTS = {
     template: '',
     title: '', server: '', bodies: [], recurse: true,
-    paper: 'tri', fontSize: 9, sort: 'day', clock: '12',
+    paper: 'tri', paperSize: '', fontSize: 9, sort: 'day', clock: '12',
     fpName: '', fpSubtitle: 'Meeting List', fpDate: true, fpHelpline: '', fpWebsite: '', fpMessage: '', fpCities: false,
     headColor: '#000000',
     csFormats: true, csPhones: true, csPhoneLines: 24, csNotesTitle: '', csNotes: '', csHtml: '',
@@ -121,6 +123,7 @@
     c.service_bodies = (a.bodies || []).map(String);
     c.recurse_service_bodies = a.recurse ? 1 : 0;
     Object.assign(c, PAPER[a.paper] ? PAPER[a.paper].set : {});
+    if (SIZES[a.paperSize]) c.page_size = a.paperSize;
     c.content_font_size = Number(a.fontSize) || 9;
     c.meeting_sort = a.sort;
     c.time_clock = a.clock;
@@ -228,8 +231,14 @@
     var tplSel = h('select', {});
     if (this.base && String(this.base.meeting_template_content || '').trim()) tplSel.appendChild(h('option', { value: '', text: 'Keep the layout from my file' }));
     Object.keys((this.fields && this.fields.templates) || {}).forEach(function (n) { tplSel.appendChild(h('option', { value: n, text: n })); });
+    if (!tplSel.querySelector('option[value=""]') && !(this.fields && this.fields.templates && this.fields.templates[a.template])) a.template = FIRST_TEMPLATE;
     var step2 = this.step(2, 'Paper and layout', 'Pick how the printed list is folded.', [
       cards,
+      this.field('paperSize', 'Paper size', (function () {
+        var sel = h('select', {}, [h('option', { value: '', text: 'The usual size for this fold' })]);
+        Object.keys(SIZES).forEach(function (k) { sel.appendChild(h('option', { value: k, text: SIZES[k] })); });
+        return sel;
+      })(), 'The sheet you print on. A booklet folds each sheet in half, so letter paper makes 5.5 x 8.5 in pages.'),
       this.field('template', 'How each meeting looks', tplSel, 'Time | Meeting puts the time on the left and the group, place and formats on the right.'),
       h('div', { class: 'lh-row' }, [
         this.field('sort', 'List meetings', sortSel),
@@ -338,6 +347,7 @@
     a.recurse = !!Number(c.recurse_service_bodies);
     var paper = Object.keys(PAPER).filter(function (k) { return PAPER[k].set.page_fold === c.page_fold; })[0];
     if (paper) a.paper = paper;
+    a.paperSize = SIZES[c.page_size] ? c.page_size : '';
     if (c.content_font_size) a.fontSize = Number(c.content_font_size);
     if (c.meeting_sort === 'day' || c.meeting_sort === 'city') a.sort = c.meeting_sort;
     if (c.time_clock === '12' || c.time_clock === '24') a.clock = c.time_clock;
