@@ -450,6 +450,9 @@ class Loaf_Admin
             case 'checkbox':
                 echo '<input type="checkbox" id="' . esc_attr($id) . '" name="' . esc_attr($k) . '" value="1" ' . checked(! empty($v), true, false) . '>';
                 break;
+            case 'google_font':
+                echo '<input type="text" class="regular-text loaf-gfont" id="' . esc_attr($id) . '" name="' . esc_attr($k) . '" value="' . esc_attr($v) . '" placeholder="' . esc_attr__('Start typing a font name', 'loaf') . '"> <span class="loaf-gfont-status"></span>';
+                break;
             case 'radio':
                 echo '<fieldset id="' . esc_attr($id) . '">';
                 foreach ($f['options'] as $ov => $label) {

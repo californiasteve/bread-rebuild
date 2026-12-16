@@ -147,4 +147,37 @@
   }
 
   root.LoafAggregator = { URL: AGGREGATOR, load: load, attach: attach, matchOnServer: matchOnServer };
+
+  /* Google font name suggestions for the "Google font" setting (list from Fontsource). */
+  var fontList = null;
+  function attachGoogleFonts(input, status) {
+    if (!input) return;
+    var dl = datalist(input), started = false;
+    function start() {
+      if (started) return;
+      started = true;
+      if (!fontList) {
+        fontList = getJson('https://api.fontsource.org/v1/fonts?type=google').then(function (list) {
+          return (list || []).map(function (f) { return { family: f.family, category: f.category || '' }; })
+            .sort(function (a, b) { return a.family.localeCompare(b.family); });
+        });
+        fontList.catch(function () { fontList = null; });
+      }
+      fontList.then(function (list) {
+        var frag = document.createDocumentFragment();
+        list.forEach(function (f) {
+          var o = document.createElement('option');
+          o.value = f.family; o.label = f.category; o.textContent = f.category;
+          frag.appendChild(o);
+        });
+        dl.appendChild(frag);
+      }).catch(function (e) {
+        started = false;
+        if (status) status.textContent = 'Could not load the Google font list (' + e.message + '). You can still type a font name.';
+      });
+    }
+    input.addEventListener('focus', start);
+    input.addEventListener('input', start);
+  }
+  root.LoafGoogleFonts = { attach: attachGoogleFonts };
 })(typeof self !== 'undefined' ? self : this);

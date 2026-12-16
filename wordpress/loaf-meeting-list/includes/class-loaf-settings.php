@@ -220,6 +220,7 @@ class Loaf_Settings
         $fill('pagenumbering_font_size', '9');
         $fill_s('used_format_1', '');
         $fill('base_font', 'dejavusanscondensed');
+        $fill('google_font_family', '');
         $fill('colorspace', 0);
         if (! isset($o['service_bodies'])) {
             $o['service_bodies'] = array();

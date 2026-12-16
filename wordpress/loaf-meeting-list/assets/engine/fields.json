@@ -24,6 +24,7 @@
       {"key": "column_line", "type": "checkbox", "label": "Draw lines between columns"},
       {"key": "col_color", "type": "color", "label": "Column line color"},
       {"key": "base_font", "type": "select", "label": "Font", "options": {"dejavusanscondensed": "DejaVu Sans Condensed", "dejavuserifcondensed": "DejaVu Serif Condensed", "dejavusansmono": "DejaVu Sans Mono", "chelvetica": "Helvetica (smaller files, Latin only)", "ctimes": "Times (smaller files, Latin only)", "ccourier": "Courier (smaller files, Latin only)"}},
+      {"key": "google_font_family", "type": "google_font", "label": "Google font", "help": "Optional. Start typing a Google Fonts name, such as Open Sans or Roboto. When set, it replaces the Font above for the whole list, and you can also use it by name in font-family styles. The font files are loaded from Fontsource (a Google Fonts mirror) when the PDF is made. Characters the font does not have are printed in DejaVu."},
       {"key": "watermark", "type": "url", "label": "Watermark image URL", "help": "Optional, printed faintly on every page."},
       {"key": "include_protection", "type": "checkbox", "label": "Protect the PDF from editing (printing and copying stay allowed)"}
     ]},

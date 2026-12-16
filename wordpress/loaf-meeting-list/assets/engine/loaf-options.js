@@ -99,6 +99,7 @@
     fill(o, 'pagenumbering_font_size', '9');
     fillString(o, 'used_format_1', '');
     fill(o, 'base_font', 'dejavusanscondensed');
+    fill(o, 'google_font_family', '');
     fill(o, 'colorspace', 0);
     fillArray(o, 'service_bodies', []);
     fill(o, 'recurse_service_bodies', true);
