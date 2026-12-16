@@ -18,6 +18,12 @@
     full: { label: 'Full page', note: 'Plain portrait pages, 2 columns. Good for reading on screen.', set: { page_size: 'letter', page_fold: 'full', page_orientation: 'P', booklet_columns: 2 } }
   };
 
+  // Same choices, in the same order, as Bread's "Group by".
+  var SORTS = [['day', 'Weekday'], ['city', 'City'], ['group', 'Group'], ['county', 'County'], ['borough', 'Borough'],
+    ['borough_county', 'Borough and county'], ['neighborhood_city', 'Neighborhood and city'], ['state', 'State and city'],
+    ['weekday_area', 'Weekday and area'], ['weekday_city', 'Weekday and city'], ['weekday_county', 'Weekday and county'],
+    ['user_defined', 'User defined (type the fields)']];
+
   var SIZES = { letter: 'Letter (8.5 x 11 in)', legal: 'Legal (8.5 x 14 in)', ledger: 'Ledger / Tabloid (11 x 17 in)', A4: 'A4', A5: 'A5' };
 
   // Starting look when there is no file to start from (matches the standalone example).
@@ -33,7 +39,7 @@
   var DEFAULTS = {
     template: '',
     title: '', server: '', bodies: [], recurse: true,
-    paper: 'tri', paperSize: '', fontSize: 9, sort: 'day', clock: '12',
+    paper: 'tri', paperSize: '', fontSize: 9, sort: 'day', mainGroup: 'day', subGroup: '', clock: '12',
     fpName: '', fpSubtitle: 'Meeting List', fpDate: true, fpHelpline: '', fpWebsite: '', fpMessage: '', fpCities: false,
     headColor: '#000000',
     csFormats: true, csPhones: true, csPhoneLines: 24, csNotesTitle: '', csNotes: '', csHtml: '',
@@ -126,6 +132,10 @@
     if (SIZES[a.paperSize]) c.page_size = a.paperSize;
     c.content_font_size = Number(a.fontSize) || 9;
     c.meeting_sort = a.sort;
+    if (a.sort === 'user_defined') {
+      c.main_grouping = String(a.mainGroup || 'day').trim();
+      c.subgrouping = String(a.subGroup || '').trim();
+    }
     c.time_clock = a.clock;
     c.header_background_color = a.headColor;
     if (!(this.base && a.keepFront)) c.front_page_content = frontPage(a);
@@ -225,7 +235,13 @@
       rb.addEventListener('change', function () { if (rb.checked) { a.paper = k; self.save(); } });
       cards.appendChild(h('label', { class: 'lh-card lh-card-' + k }, [rb, h('span', { class: 'lh-pic' }, [h('i'), h('i'), h('i'), h('i')]), h('strong', { text: p.label }), h('small', { text: p.note })]));
     });
-    var sortSel = h('select', {}, [h('option', { value: 'day', text: 'By day of the week' }), h('option', { value: 'city', text: 'By city' })]);
+    var sortSel = h('select', {}, SORTS.map(function (x) { return h('option', { value: x[0], text: x[1] }); }));
+    var userBox = h('div', { class: 'lh-row lh-user-sort' }, [
+      this.field('mainGroup', 'Main grouping field', h('input', { type: 'text', placeholder: 'day' }), 'A BMLT field name, for example day, location_municipality (city), location_sub_province (county), location_neighborhood or meeting_name.'),
+      this.field('subGroup', 'Subgrouping field (optional)', h('input', { type: 'text', placeholder: 'location_municipality' }), 'Groups the meetings again under each main heading.')
+    ]);
+    userBox.hidden = a.sort !== 'user_defined';
+    sortSel.addEventListener('change', function () { userBox.hidden = sortSel.value !== 'user_defined'; });
     var clockSel = h('select', {}, [h('option', { value: '12', text: '7:00 PM' }), h('option', { value: '24', text: '19:00' })]);
     var sizeIn = h('input', { type: 'number', min: 6, max: 14, step: 0.5 });
     var tplSel = h('select', {});
@@ -241,10 +257,11 @@
       })(), 'The sheet you print on. A booklet folds each sheet in half, so letter paper makes 5.5 x 8.5 in pages.'),
       this.field('template', 'How each meeting looks', tplSel, 'Time | Meeting puts the time on the left and the group, place and formats on the right.'),
       h('div', { class: 'lh-row' }, [
-        this.field('sort', 'List meetings', sortSel),
+        this.field('sort', 'Group meetings by', sortSel),
         this.field('clock', 'Show times like', clockSel),
         this.field('fontSize', 'Text size (points)', sizeIn, '9 fits most lists. Use 8 or 8.5 if the list runs long.')
       ]),
+      userBox,
       this.field('headColor', 'Color of the heading bars', h('input', { type: 'color' }))
     ]);
 
@@ -349,7 +366,9 @@
     if (paper) a.paper = paper;
     a.paperSize = SIZES[c.page_size] ? c.page_size : '';
     if (c.content_font_size) a.fontSize = Number(c.content_font_size);
-    if (c.meeting_sort === 'day' || c.meeting_sort === 'city') a.sort = c.meeting_sort;
+    if (SORTS.some(function (x) { return x[0] === c.meeting_sort; })) a.sort = c.meeting_sort;
+    if (c.main_grouping) a.mainGroup = c.main_grouping;
+    a.subGroup = c.subgrouping || '';
     if (c.time_clock === '12' || c.time_clock === '24') a.clock = c.time_clock;
     if (/^#[0-9a-f]{6}$/i.test(c.header_background_color || '')) a.headColor = c.header_background_color;
     a.keepFront = !!c.front_page_content;

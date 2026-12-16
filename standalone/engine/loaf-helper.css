@@ -43,3 +43,4 @@
 .loaf-helper details>summary{cursor:pointer;color:#2271b1}
 .loaf-helper .lh-adv{margin:0 0 14px}
 .loaf-helper .lh-preview{margin-top:14px}
+.loaf-helper [hidden]{display:none !important}
