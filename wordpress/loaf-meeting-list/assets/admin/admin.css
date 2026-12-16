@@ -12,3 +12,6 @@
 .loaf-tabs .nav-tab{border-radius:8px 8px 0 0}
 .loaf-tab{border-radius:0 8px 8px 8px}
 .loaf-card{border-radius:8px}
+.loaf-field-chips{margin-top:8px}
+.loaf-field-chips-help{margin:4px 0;color:#646970}
+.loaf-field-chips-row{display:flex;flex-wrap:wrap;gap:4px}

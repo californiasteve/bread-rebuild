@@ -888,14 +888,55 @@
     return data;
   };
 
-  Generator.prototype.singleMeeting = function (mv, template, analysed) {
-    var data = template;
+  function namedFields(mv) {
     var named = {};
     Object.keys(mv).forEach(function (k) {
       var v = mv[k];
       named[k] = (v === null || v === undefined) ? '' : parseField(typeof v === 'object' ? '' : v);
     });
     Object.keys(LEGACY).forEach(function (syn) { if (named[LEGACY[syn]] !== undefined) named[syn] = named[LEGACY[syn]]; });
+    return named;
+  }
+
+  /*
+   * Line templates: a template that uses {field} placeholders. Each line
+   * prints as a line; text in [square brackets] is left out when a field
+   * inside it is empty, so [Room: {info}] only prints when there is room
+   * info. Lines that end up empty are dropped. Bread templates (bare field
+   * names, no braces) are untouched.
+   */
+  var LINE_FIELD = /\{([a-z][a-z0-9_]*)\}/i;
+  function isLineTemplate(template) { return LINE_FIELD.test(String(template || '')); }
+  function templateLines(template) {
+    var s = stripslashes(String(template || '')).replace(/\r\n?/g, '\n')
+      .replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>\s*<p[^>]*>/gi, '\n')
+      .replace(/^\s*<p[^>]*>/i, '').replace(/<\/p>\s*$/i, '').replace(/&nbsp;/g, ' ');
+    return s.split('\n');
+  }
+  function fillLine(line, named) {
+    var val = function (name) { return Object.prototype.hasOwnProperty.call(named, name) ? String(named[name]).trim() : ''; };
+    var fill = function (text) { return text.replace(/\{([a-z][a-z0-9_]*)\}/gi, function (all, n) { return val(n); }); };
+    // Optional parts first: drop [ ... ] when any {field} inside is empty.
+    line = line.replace(/\[([^\[\]]*\{[a-z][a-z0-9_]*\}[^\[\]]*)\]/gi, function (all, inner) {
+      var empty = false;
+      inner.replace(/\{([a-z][a-z0-9_]*)\}/gi, function (a, n) { if (!val(n)) empty = true; return a; });
+      return empty ? '' : fill(inner);
+    });
+    line = fill(line);
+    line = line.replace(/(,\s*){2,}/g, ', ').replace(/^\s*,\s*|\s*,\s*$/g, '').replace(/\(\s*\)/g, '').replace(/[ \t]{2,}/g, ' ');
+    var visible = line.replace(/<(?!img)[^>]*>/gi, '').replace(/&nbsp;/g, '').trim();
+    return visible ? line.trim() : '';
+  }
+
+  Generator.prototype.lineMeeting = function (mv, lines) {
+    var named = namedFields(mv);
+    var out = lines.map(function (l) { return fillLine(l, named); }).filter(Boolean);
+    return '<div class="loaf-lines" style="padding-bottom: 3pt;">' + out.join('<br />') + '</div>';
+  };
+
+  Generator.prototype.singleMeeting = function (mv, template, analysed) {
+    var data = template;
+    var named = namedFields(mv);
     analysed.forEach(function (it) {
       var name = it[2] ? it[0].substr(1, it[0].length - 2) : it[0];
       if (Object.prototype.hasOwnProperty.call(named, name)) {
@@ -915,6 +956,13 @@
 
   /** Build flow items for a list of meetings. */
   Generator.prototype.meetingItems = function (template, structure) {
+    var self0 = this;
+    if (isLineTemplate(template)) {
+      var lines = templateLines(template);
+      return structure.entries().map(function (e) {
+        return { t: 'meeting', header: wpautop(e.header), html: self0.lineMeeting(e.meeting, lines), cont: e.contHeader ? wpautop(e.contHeader) : '' };
+      });
+    }
     template = wpautop(stripslashes(template));
     template = replaceAll(template, '&nbsp;', ' ');
     var analysed = analyseTemplate(template);
@@ -1044,6 +1092,9 @@
   }
 
   root.LoafContent = {
+    isLineTemplate: isLineTemplate,
+    templateLines: templateLines,
+    fillLine: fillLine,
     applyVirtualList: applyVirtualList,
     wpautop: wpautop,
     stripslashes: stripslashes,

@@ -71,7 +71,8 @@ class Loaf_Admin
         wp_enqueue_style('wp-color-picker');
         wp_enqueue_style('loaf-admin', LOAF_URL . 'assets/admin/admin.css', array(), LOAF_VERSION);
         wp_enqueue_script('loaf-aggregator', LOAF_URL . 'assets/engine/loaf-aggregator.js', array(), LOAF_VERSION, true);
-        wp_enqueue_script('loaf-admin', LOAF_URL . 'assets/admin/admin.js', array('jquery', 'wp-color-picker', 'loaf-aggregator'), LOAF_VERSION, true);
+        wp_enqueue_script('loaf-template-fields', LOAF_URL . 'assets/engine/loaf-template-fields.js', array(), LOAF_VERSION, true);
+        wp_enqueue_script('loaf-admin', LOAF_URL . 'assets/admin/admin.js', array('jquery', 'wp-color-picker', 'loaf-aggregator', 'loaf-template-fields'), LOAF_VERSION, true);
         $id = $this->current_id();
         $o = Loaf_Settings::get($id);
         wp_localize_script(
@@ -508,6 +509,9 @@ class Loaf_Admin
                         'wpautop' => false,
                     )
                 );
+                if (! empty($f['field_chips'])) {
+                    echo '<div class="loaf-chips-mount" data-editor="' . esc_attr($id) . '"></div>';
+                }
                 break;
             case 'service_bodies':
                 $val = implode(',', array_map('strval', (array) $v));

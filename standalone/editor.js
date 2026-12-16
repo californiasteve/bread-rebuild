@@ -152,6 +152,10 @@
         input.addEventListener('input', function () { set(k === 'root_server' ? input.value.trim().replace(/\/+$/, '') : input.value); });
       }
       if (input) wrap.appendChild(input);
+      if (f.field_chips && input && window.LoafTemplateFields) {
+        var ta = input;
+        wrap.appendChild(LoafTemplateFields.build({ buttonClass: 'ed-chip', insert: function (t) { LoafTemplateFields.insertAtCursor(ta, t); } }));
+      }
       if (f.type === 'google_font' && input && window.LoafGoogleFonts) LoafGoogleFonts.attach(input);
       if (k === 'root_server' && window.LoafAggregator) wrap.appendChild(serverFinder(input));
     }

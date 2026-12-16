@@ -35,7 +35,7 @@
       {"key": "city_list_separator", "type": "radio", "label": "[city_list] separator", "options": {"comma": "Comma (Boerne, Del Rio, San Antonio)", "dash": "Dash (Boerne - Del Rio - San Antonio)"}, "help": "[city_list] shows every city that has a meeting in this list, A to Z. It works on the front page, in the custom section and in the page header."}
     ]},
     {"id": "meetings", "label": "Meetings", "fields": [
-      {"key": "meeting_template_content", "type": "html", "label": "Meeting template", "help": "Field names are replaced for each meeting: time, day, day_abbr, group, location, info, street, city, state, zip, county, formats, format_names, comments, wheelchair, area_name, duration_h, duration_m, virtual_meeting_link, virtual_meeting_additional_info, phone_meeting_number, email_contact, and any BMLT field name.", "templates": true},
+      {"key": "meeting_template_content", "type": "html", "label": "Meeting template", "help": "Put fields in {curly braces} for a line template. Bread templates with bare field names (time, group, location, city) keep working as before.", "templates": true, "field_chips": true},
       {"key": "content_font_size", "type": "number", "label": "Font size (pt)", "step": 0.1},
       {"key": "content_line_height", "type": "number", "label": "Line height", "step": 0.05},
       {"key": "meeting_sort", "type": "select", "label": "Group meetings by", "options": {"day": "Weekday", "city": "City", "group": "Group", "county": "County", "borough": "Borough", "borough_county": "Borough and county", "neighborhood_city": "Neighborhood and city", "state": "State and city", "weekday_area": "Weekday and area", "weekday_city": "Weekday and city", "weekday_county": "Weekday and county", "user_defined": "User defined"}},
@@ -83,10 +83,11 @@
       {"key": "additional_list_custom_query", "type": "text", "label": "Or: custom query for the separate list", "help": "Used when no format code is given."},
       {"key": "additional_list_sort_order", "type": "select", "label": "Sort the separate list by", "options": {"same": "Same as main list", "name": "Group name", "weekday_tinyint,start_time": "Weekday and time"}},
       {"key": "additional_list_language", "type": "select", "label": "Language of the separate list", "options": "languages_or_same"},
-      {"key": "additional_list_template_content", "type": "html", "label": "Template for the separate list", "help": "Leave empty to use the meeting template."}
+      {"key": "additional_list_template_content", "type": "html", "label": "Template for the separate list", "help": "Leave empty to use the meeting template. Line templates with {fields} and [optional parts] work here too.", "field_chips": true}
     ]}
   ],
   "templates": {
+    "Lines with blanks (easy to edit)": "<strong>{time}</strong> [{wheelchair}] <strong>{group}</strong>[ ({formats})]\n{location}[, {street}][, {city}]\n[Room: {info}]\n[{virtual_meeting_link}]\n[Phone: {phone_meeting_number}]\n[<em>{comments}</em>]",
     "Time | Meeting (two columns)": "<table style=\"width: 100%;\" cellspacing=\"0\" cellpadding=\"1\"><tbody><tr><td style=\"width: 5em; border-bottom: 1px solid #dddddd; vertical-align: top;\"><strong>time</strong><br />wheelchair</td><td style=\"border-bottom: 1px solid #dddddd; vertical-align: top;\"><strong>group</strong>, location, info, street, city, state, zip (formats) <em>comments</em><br />virtual_meeting_link<br />virtual_meeting_additional_info</td></tr></tbody></table>",
     "Time Meeting (one column)": "<table style=\"width: 100%;\" cellspacing=\"0\" cellpadding=\"1\"><tbody><tr><td style=\"border-bottom: 1px solid #dddddd; vertical-align: top;\"><strong>time group</strong>, location, info, street, city, state, zip (formats) <em>comments</em><br />virtual_meeting_link</td></tr></tbody></table>",
     "Day Time | Meeting (for city lists)": "<table style=\"width: 100%;\" cellspacing=\"0\" cellpadding=\"1\"><tbody><tr><td style=\"width: 5.5em; border-bottom: 1px solid #dddddd; vertical-align: top;\"><strong>day_abbr time</strong><br />wheelchair</td><td style=\"border-bottom: 1px solid #dddddd; vertical-align: top;\"><strong>group</strong>, location, street, city (formats) <em>comments</em></td></tr></tbody></table>",
