@@ -3,7 +3,7 @@
 .loaf-topbar .loaf-link{font-size:12px}
 .loaf-tab[hidden]{display:none}
 .loaf-tab{background:#fff;border:1px solid #c3c4c7;border-top:0;padding:4px 20px 12px}
-.loaf-sb-list{max-height:320px;overflow:auto;border:1px solid #dcdcde;padding:8px;margin-top:8px;background:#fff}
+.loaf-sb-list{max-height:320px;overflow:auto;border:1px solid #dcdcde;padding:8px;margin-top:8px;background:#fff;position:relative}
 .loaf-sb-list label{display:block;margin:2px 0}
 .loaf-inline{display:inline-block;margin-right:8px}
 .loaf-admin .wp-editor-wrap{max-width:900px}
