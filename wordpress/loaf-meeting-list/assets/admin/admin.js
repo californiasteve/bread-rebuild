@@ -49,6 +49,33 @@ jQuery(function ($) {
     });
   });
 
+  // BMLT aggregator search: the server box suggests servers, the finder box
+  // suggests service bodies and fills in the server and service body.
+  if (window.LoafAggregator && $('#loaf_root_server').length) {
+    var findStatus = $('.loaf-find-status');
+    LoafAggregator.attach({
+      serverInput: $('#loaf_root_server')[0],
+      findInput: $('#loaf_find_sb')[0],
+      status: findStatus[0],
+      onPick: function (hit) {
+        $('.loaf-test-result').text('');
+        findStatus.text('Looking up ' + hit.name + ' on ' + hit.serverUrl + '…');
+        server('client_interface/json/?switcher=GetServiceBodies').done(function (list) {
+          var m = LoafAggregator.matchOnServer(hit, Array.isArray(list) ? list : []);
+          if (m) {
+            $('#loaf_service_bodies').val(String(m.id));
+            findStatus.text('Server and service body set: ' + m.name + ' (' + m.id + '). Save Changes to keep them.');
+            $('.loaf-load-sb').trigger('click');
+          } else {
+            findStatus.text('Server set. ' + hit.name + ' was not found on it, so choose the service body below.');
+          }
+        }).fail(function (x) {
+          findStatus.text('Server set, but its service bodies could not be loaded: ' + ((x.responseJSON && x.responseJSON.message) || x.statusText));
+        });
+      }
+    });
+  }
+
   // Service body chooser
   $('.loaf-load-sb').on('click', function () {
     var input = $('#loaf_service_bodies');
@@ -69,7 +96,9 @@ jQuery(function ($) {
         });
       }
       Object.keys(byParent).forEach(function (p) { if (!ids[p]) add(p, 0); });
-      box.on('change', 'input', function () {
+      var first = box.find('input:checked').first();
+      if (first.length) box.scrollTop(first.closest('label').position().top + box.scrollTop() - 40);
+      box.off('change').on('change', 'input', function () {
         var v = box.find('input:checked').map(function () { return this.value; }).get();
         input.val(v.join(','));
       });

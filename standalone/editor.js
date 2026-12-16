@@ -135,9 +135,37 @@
         input.addEventListener('input', function () { set(k === 'root_server' ? input.value.trim().replace(/\/+$/, '') : input.value); });
       }
       if (input) wrap.appendChild(input);
+      if (k === 'root_server' && window.LoafAggregator) wrap.appendChild(serverFinder(input));
     }
     if (f.help) wrap.appendChild(h('p', { class: 'ed-help' }, f.help));
     return wrap;
+  }
+
+  /** "Find your service body" search from the BMLT aggregator; fills in the server and service body. */
+  function serverFinder(serverInput) {
+    var box = h('div', { class: 'ed-finder' });
+    box.appendChild(h('label', { htmlFor: 'f_find_sb' }, 'Find your service body'));
+    var find = h('input', { type: 'text', id: 'f_find_sb', placeholder: 'Start typing your area or region' });
+    var status = h('p', { class: 'ed-help' });
+    box.appendChild(find);
+    box.appendChild(status);
+    box.appendChild(h('p', { class: 'ed-help' }, 'Searches every service body in the BMLT aggregator. Picking one fills in its BMLT server and service body. You can also start typing a server name in the box above.'));
+    LoafAggregator.attach({
+      serverInput: serverInput, findInput: find, status: status,
+      onPick: function (hit) {
+        status.textContent = 'Looking up ' + hit.name + ' on ' + hit.serverUrl + '…';
+        LoafContent.jsonp(hit.serverUrl + '/client_interface/jsonp/?switcher=GetServiceBodies', 30000).then(function (list) {
+          var m = LoafAggregator.matchOnServer(hit, list);
+          if (!m) { status.textContent = 'Server set. ' + hit.name + ' was not found on it, so choose the service body below.'; return; }
+          config.service_bodies = [String(m.id)];
+          save();
+          var sb = $('f_service_bodies');
+          if (sb) sb.value = String(m.id);
+          status.textContent = 'Server and service body set: ' + m.name + ' (' + m.id + ').';
+        }).catch(function (e) { status.textContent = 'Server set, but its service bodies could not be loaded: ' + e.message; });
+      }
+    });
+    return box;
   }
 
   function chooseServiceBodies(input, box, set) {

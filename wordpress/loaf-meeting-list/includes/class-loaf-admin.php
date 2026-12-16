@@ -70,7 +70,8 @@ class Loaf_Admin
         }
         wp_enqueue_style('wp-color-picker');
         wp_enqueue_style('loaf-admin', LOAF_URL . 'assets/admin/admin.css', array(), LOAF_VERSION);
-        wp_enqueue_script('loaf-admin', LOAF_URL . 'assets/admin/admin.js', array('jquery', 'wp-color-picker'), LOAF_VERSION, true);
+        wp_enqueue_script('loaf-aggregator', LOAF_URL . 'assets/engine/loaf-aggregator.js', array(), LOAF_VERSION, true);
+        wp_enqueue_script('loaf-admin', LOAF_URL . 'assets/admin/admin.js', array('jquery', 'wp-color-picker', 'loaf-aggregator'), LOAF_VERSION, true);
         $id = $this->current_id();
         $o = Loaf_Settings::get($id);
         wp_localize_script(
@@ -396,6 +397,10 @@ class Loaf_Admin
                 echo '<input type="url" class="regular-text" id="' . esc_attr($id) . '" name="' . esc_attr($k) . '" value="' . esc_attr($v) . '">';
                 if ($k === 'root_server') {
                     echo ' <button type="button" class="button loaf-test-server">' . esc_html__('Test', 'loaf') . '</button> <span class="loaf-test-result"></span>';
+                    // Type-ahead search of the BMLT aggregator. No name attribute: it is never saved.
+                    echo '<p style="margin-top:10px"><label for="loaf_find_sb"><strong>' . esc_html__('Find your service body', 'loaf') . '</strong></label><br>';
+                    echo '<input type="text" class="regular-text" id="loaf_find_sb" placeholder="' . esc_attr__('Start typing your area or region', 'loaf') . '"> <span class="loaf-find-status"></span></p>';
+                    echo '<p class="description">' . esc_html__('Searches every service body in the BMLT aggregator. Picking one fills in its BMLT server and selects it under Service bodies. You can also start typing a server name in the box above.', 'loaf') . '</p>';
                 }
                 break;
             default:
