@@ -191,6 +191,11 @@ class Loaf_Admin
                             $options[$k] = rtrim($options[$k], '/');
                         }
                         break;
+                    case 'radio':
+                        if (isset($post[$k]) && array_key_exists((string) $post[$k], (array) $f['options'])) {
+                            $options[$k] = (string) $post[$k];
+                        }
+                        break;
                     case 'number':
                         if (isset($post[$k]) && is_numeric($post[$k])) {
                             $options[$k] = $post[$k] + 0;
@@ -335,6 +340,13 @@ class Loaf_Admin
         switch ($f['type']) {
             case 'checkbox':
                 echo '<input type="checkbox" id="' . esc_attr($id) . '" name="' . esc_attr($k) . '" value="1" ' . checked(! empty($v), true, false) . '>';
+                break;
+            case 'radio':
+                echo '<fieldset id="' . esc_attr($id) . '">';
+                foreach ($f['options'] as $ov => $label) {
+                    echo '<label style="display:block;margin:2px 0"><input type="radio" name="' . esc_attr($k) . '" value="' . esc_attr($ov) . '" ' . checked((string) $ov, (string) $v, false) . '> ' . esc_html($label) . '</label>';
+                }
+                echo '</fieldset>';
                 break;
             case 'select':
                 $opts = $f['options'];

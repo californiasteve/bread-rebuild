@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Loaf – Meeting List PDF Generator
  * Description:       Builds printable BMLT meeting lists (PDF) from a link or button. A from-scratch, Bread-compatible rebuild: existing Bread settings, links, shortcodes and exported JSON files keep working. The PDF is made in the visitor's browser, so no mPDF or server PDF library is needed.
- * Version:           1.0.3
+ * Version:           1.0.4
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Bread rebuild project
@@ -17,7 +17,7 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
-define('LOAF_VERSION', '1.0.3');
+define('LOAF_VERSION', '1.0.4');
 define('LOAF_FILE', __FILE__);
 define('LOAF_DIR', plugin_dir_path(__FILE__));
 define('LOAF_URL', plugin_dir_url(__FILE__));

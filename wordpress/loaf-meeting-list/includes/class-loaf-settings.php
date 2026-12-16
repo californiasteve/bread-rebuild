@@ -179,6 +179,7 @@ class Loaf_Settings
             }
         };
         $fill('front_page_line_height', '1.0');
+        $fill('city_list_separator', 'comma');
         $fill('front_page_font_size', '10');
         $fill('content_font_size', '9');
         $fill('header_font_size', $o['content_font_size']);

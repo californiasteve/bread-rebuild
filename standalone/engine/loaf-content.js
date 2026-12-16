@@ -825,6 +825,34 @@
     return data;
   };
 
+  /** Unique cities of the meetings in the list, A to Z. */
+  Generator.prototype.cities = function () {
+    var seen = {}, out = [];
+    (this.rawMeetings || []).forEach(function (m) {
+      var c = String(m.location_municipality || '').replace(/\s+/g, ' ').trim();
+      var key = c.toLocaleLowerCase();
+      if (!c || seen[key]) return;
+      seen[key] = 1;
+      out.push(c);
+    });
+    return out.sort(function (a, b) { return a.localeCompare(b, undefined, { sensitivity: 'base' }); });
+  };
+
+  /**
+   * [city_list] lists every city that has a meeting, alphabetically, joined by
+   * the "City list separator" setting (comma or dash). [city_list separator="dash"]
+   * or separator="comma" overrides the setting for one use.
+   */
+  Generator.prototype.replaceCityList = function (data) {
+    if (data.indexOf('[city_list') === -1) return data;
+    var self = this, cities = null;
+    return data.replace(/\[city_list(?:\s+separator=(?:&quot;|["'\u201c\u201d])?(comma|dash)(?:&quot;|["'\u201c\u201d])?)?\s*\]/g, function (all, sep) {
+      if (!cities) cities = self.cities().map(escapeHtml);
+      var mode = sep || self.options.city_list_separator;
+      return cities.join(mode === 'dash' ? ' - ' : ', ');
+    });
+  };
+
   Generator.prototype.standardReplacement = function (page) {
     var o = this.options;
     var data = stripslashes(o[page + '_content'] || '');
@@ -832,6 +860,7 @@
     data = this.localeMonth(data, 'upper');
     this.shortcodes().forEach(function (p) { data = replaceAll(data, p[0], p[1]); });
     data = replaceAll(data, '[meeting_count]', String(this.meetingCount));
+    data = this.replaceCityList(data);
     data = this.replaceFormatShortcodes(data, page);
     var monthEn = this.now.toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
     data = replaceAll(data, '[date]', (monthEn + ' ' + this.now.getUTCFullYear()).toUpperCase());
