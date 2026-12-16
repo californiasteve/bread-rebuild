@@ -18,7 +18,18 @@
     full: { label: 'Full page', note: 'Plain letter pages, portrait, 2 columns. Good for reading on screen.', set: { page_size: 'letter', page_fold: 'full', page_orientation: 'P', booklet_columns: 2 } }
   };
 
+  // Starting look when there is no file to start from (matches the standalone example).
+  var STARTER = {
+    margin_top: 5, margin_bottom: 5, margin_left: 5, margin_right: 5, column_gap: 5,
+    front_page_font_size: 10, front_page_line_height: 1.2, content_line_height: 1.1,
+    custom_section_font_size: 9, custom_section_line_height: 1.1,
+    sub_header_shown: 'display', header_font_size: 10, header_uppercase: true, cont_header_shown: true,
+    pageheader_fontsize: 10, wheelchair_size: '15px', additional_list_sort_order: 'same'
+  };
+  var FIRST_TEMPLATE = 'Time | Meeting (two columns)';
+
   var DEFAULTS = {
+    template: '',
     title: '', server: '', bodies: [], recurse: true,
     paper: 'tri', fontSize: 9, sort: 'day', clock: '12',
     fpName: '', fpSubtitle: 'Meeting List', fpDate: true, fpHelpline: '', fpWebsite: '', fpMessage: '', fpCities: false,
@@ -53,7 +64,8 @@
 
   /** Front page HTML from the plain answers. */
   function frontPage(a) {
-    var c = '<p style="text-align: center;">', out = c + '&nbsp;</p>\n';
+    // [new_column] keeps the cover together in a column of its own on folded lists.
+    var c = '<p style="text-align: center;">', out = (PAPER[a.paper] && /tri|quad/.test(PAPER[a.paper].set.page_fold) ? '<p>[new_column]</p>\n' : '') + c + '&nbsp;</p>\n';
     out += c + '<span style="font-size: 18pt;"><strong>' + (a.fpName ? esc(a.fpName) : '[service_body_1]') + '</strong></span></p>\n';
     if (a.fpSubtitle) out += c + '<span style="font-size: 13pt;">' + esc(a.fpSubtitle) + '</span></p>\n';
     if (a.fpDate) out += c + '<span style="font-size: 12pt;">[month_lower] [year]</span></p>\n';
@@ -99,7 +111,11 @@
   /** Full settings object built from the answers (and any imported file). */
   Helper.prototype.config = function () {
     var a = this.a;
-    var c = LoafOptions.normalize(this.base || {}, window.LoafLang);
+    var c = LoafOptions.normalize(this.base || STARTER, window.LoafLang);
+    var templates = (this.fields && this.fields.templates) || {};
+    var tpl = a.template && templates[a.template];
+    if (!tpl && !String(c.meeting_template_content || '').trim()) tpl = templates[FIRST_TEMPLATE] || '';
+    if (tpl) c.meeting_template_content = tpl;
     c.loaf_title = a.title || (a.fpName ? a.fpName + ' Meeting List' : 'Meeting List');
     c.root_server = String(a.server || '').trim().replace(/\/+$/, '');
     c.service_bodies = (a.bodies || []).map(String);
@@ -209,8 +225,12 @@
     var sortSel = h('select', {}, [h('option', { value: 'day', text: 'By day of the week' }), h('option', { value: 'city', text: 'By city' })]);
     var clockSel = h('select', {}, [h('option', { value: '12', text: '7:00 PM' }), h('option', { value: '24', text: '19:00' })]);
     var sizeIn = h('input', { type: 'number', min: 6, max: 14, step: 0.5 });
+    var tplSel = h('select', {});
+    if (this.base && String(this.base.meeting_template_content || '').trim()) tplSel.appendChild(h('option', { value: '', text: 'Keep the layout from my file' }));
+    Object.keys((this.fields && this.fields.templates) || {}).forEach(function (n) { tplSel.appendChild(h('option', { value: n, text: n })); });
     var step2 = this.step(2, 'Paper and layout', 'Pick how the printed list is folded.', [
       cards,
+      this.field('template', 'How each meeting looks', tplSel, 'Time | Meeting puts the time on the left and the group, place and formats on the right.'),
       h('div', { class: 'lh-row' }, [
         this.field('sort', 'List meetings', sortSel),
         this.field('clock', 'Show times like', clockSel),
@@ -375,7 +395,11 @@
   function boot() {
     Array.prototype.forEach.call(document.querySelectorAll('.loaf-helper:not([data-ready])'), function (el) {
       el.setAttribute('data-ready', '1');
-      el.loafHelper = new Helper(el);
+      var engine = (el.getAttribute('data-engine') || 'engine/').replace(/\/?$/, '/');
+      fetch(engine + 'fields.json').then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (fields) {
+        Helper.prototype.fields = fields;
+        el.loafHelper = new Helper(el);
+      });
     });
   }
 
