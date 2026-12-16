@@ -220,10 +220,24 @@
   }
 
   /** Parse an imported file's text (strips a UTF-8 BOM like Bread does). */
-  function parseImport(text) {
+  /**
+   * Parse an exported settings file. An "all meeting lists" file (Loaf's Export
+   * all) holds several lists: listId picks one by its number, else the first.
+   */
+  function parseImport(text, listId) {
     text = String(text);
     while (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
     var data = JSON.parse(text);
+    if (data && data.loaf_export === 'all' && Array.isArray(data.lists)) {
+      var lists = data.lists.filter(function (l) { return l && l.settings && typeof l.settings === 'object'; });
+      if (!lists.length) throw new Error('This file has no meeting lists.');
+      var pick = lists[0];
+      if (listId !== undefined && listId !== null && listId !== '') {
+        pick = lists.filter(function (l) { return String(l.id) === String(listId); })[0];
+        if (!pick) throw new Error('Meeting list ' + listId + ' is not in this file.');
+      }
+      data = pick.settings;
+    }
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('This file is not a meeting list configuration.');
     if (data.message && Object.keys(data).length === 1) throw new Error(data.message);
     return data;
