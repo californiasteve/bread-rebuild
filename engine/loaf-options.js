@@ -57,6 +57,7 @@
     var o = JSON.parse(JSON.stringify(raw || {}));
     lang = lang || root.LoafLang || {};
     fill(o, 'front_page_line_height', '1.0');
+    fill(o, 'city_list_separator', 'comma');
     fill(o, 'front_page_font_size', '10');
     fill(o, 'content_font_size', '9');
     fill(o, 'header_font_size', o.content_font_size);

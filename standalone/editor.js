@@ -83,7 +83,17 @@
     } else {
       wrap.appendChild(h('label', { htmlFor: id }, f.label));
       var input;
-      if (f.type === 'select') {
+      if (f.type === 'radio') {
+        input = h('div', { id: id, class: 'ed-radios' });
+        Object.keys(f.options).forEach(function (ov) {
+          var rl = h('label', { class: 'ed-check' });
+          var rb = h('input', { type: 'radio', name: id, value: ov });
+          rb.checked = String(ov) === String(v);
+          rb.addEventListener('change', function () { if (rb.checked) set(ov); });
+          rl.appendChild(rb); rl.appendChild(document.createTextNode(' ' + f.options[ov]));
+          input.appendChild(rl);
+        });
+      } else if (f.type === 'select') {
         input = h('select', { id: id });
         var opts = optionsFor(f), found = false;
         Object.keys(opts).forEach(function (ov) {

@@ -28,9 +28,10 @@
       {"key": "include_protection", "type": "checkbox", "label": "Protect the PDF from editing (printing and copying stay allowed)"}
     ]},
     {"id": "front", "label": "Front page", "fields": [
-      {"key": "front_page_content", "type": "html", "label": "Front page content", "help": "Shortcodes: [service_body_1] [service_body_1_name] [service_body_1_helpline] [month_lower] [month_upper] [month_lower_es] [year] [date] [meeting_count] [format_codes_used_basic] [format_codes_used_detailed] [format_codes_all_basic] [additional_meetinglist] [page_break] [new_column] [QRCode code=\"https://…\" size=\"1\"] [querystring_custom_1]"},
+      {"key": "front_page_content", "type": "html", "label": "Front page content", "help": "Shortcodes: [service_body_1] [service_body_1_name] [service_body_1_helpline] [month_lower] [month_upper] [month_lower_es] [year] [date] [meeting_count] [city_list] [format_codes_used_basic] [format_codes_used_detailed] [format_codes_all_basic] [additional_meetinglist] [page_break] [new_column] [QRCode code=\"https://…\" size=\"1\"] [querystring_custom_1]"},
       {"key": "front_page_font_size", "type": "number", "label": "Font size (pt)", "step": 0.1},
-      {"key": "front_page_line_height", "type": "number", "label": "Line height", "step": 0.05}
+      {"key": "front_page_line_height", "type": "number", "label": "Line height", "step": 0.05},
+      {"key": "city_list_separator", "type": "radio", "label": "[city_list] separator", "options": {"comma": "Comma (Boerne, Del Rio, San Antonio)", "dash": "Dash (Boerne - Del Rio - San Antonio)"}, "help": "[city_list] shows every city that has a meeting in this list, A to Z. It works on the front page, in the custom section and in the page header."}
     ]},
     {"id": "meetings", "label": "Meetings", "fields": [
       {"key": "meeting_template_content", "type": "html", "label": "Meeting template", "help": "Field names are replaced for each meeting: time, day, day_abbr, group, location, info, street, city, state, zip, county, formats, format_names, comments, wheelchair, area_name, duration_h, duration_m, virtual_meeting_link, virtual_meeting_additional_info, phone_meeting_number, email_contact, and any BMLT field name.", "templates": true},
