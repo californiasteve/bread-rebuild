@@ -1,0 +1,384 @@
+/*
+ * Loaf setup helper: a step-by-step form that builds a meeting list settings file
+ * (config.json for the standalone app, or an import file for Loaf and Bread)
+ * for people who don't write code.  GPL-2.0-or-later.
+ *
+ * Mount: <div class="loaf-helper" data-engine="engine/"></div> and load the engine,
+ * loaf-viewer.js, loaf-aggregator.js and this file.
+ */
+(function () {
+  'use strict';
+
+  var STORE = 'loaf-helper-v1';
+
+  var PAPER = {
+    tri: { label: 'Tri-fold', note: 'Letter paper, landscape, folded in three (3 columns).', set: { page_size: 'letter', page_fold: 'tri', page_orientation: 'L' } },
+    quad: { label: 'Quad-fold', note: 'Legal paper, landscape, folded in four (4 columns).', set: { page_size: 'legal', page_fold: 'quad', page_orientation: 'L' } },
+    half: { label: 'Booklet', note: 'Letter paper folded in half into a booklet. Pages print in booklet order.', set: { page_size: 'letter', page_fold: 'half', page_orientation: 'P' } },
+    full: { label: 'Full page', note: 'Plain letter pages, portrait, 2 columns. Good for reading on screen.', set: { page_size: 'letter', page_fold: 'full', page_orientation: 'P', booklet_columns: 2 } }
+  };
+
+  var DEFAULTS = {
+    title: '', server: '', bodies: [], recurse: true,
+    paper: 'tri', fontSize: 9, sort: 'day', clock: '12',
+    fpName: '', fpSubtitle: 'Meeting List', fpDate: true, fpHelpline: '', fpWebsite: '', fpMessage: '', fpCities: false,
+    headColor: '#000000',
+    csFormats: true, csPhones: true, csPhoneLines: 24, csNotesTitle: '', csNotes: '', csHtml: '',
+    keepFront: false, keepCustom: false
+  };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function lines(s) { return esc(s).replace(/\r?\n/g, '<br>'); }
+
+  function h(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      var v = attrs[k];
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else if (k in e && k !== 'list' && k !== 'for') { try { e[k] = v; } catch (x) { e.setAttribute(k, v); } }
+      else e.setAttribute(k, v);
+    });
+    [].concat(kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+
+  function bar(text, color) {
+    return '<table style="width: 100%;"><tbody><tr><td style="padding: 2pt; text-align: center; background-color: ' + color + ';">' +
+      '<strong><span style="color: #ffffff;">' + esc(text) + '</span></strong></td></tr></tbody></table>\n';
+  }
+
+  /** Front page HTML from the plain answers. */
+  function frontPage(a) {
+    var c = '<p style="text-align: center;">', out = c + '&nbsp;</p>\n';
+    out += c + '<span style="font-size: 18pt;"><strong>' + (a.fpName ? esc(a.fpName) : '[service_body_1]') + '</strong></span></p>\n';
+    if (a.fpSubtitle) out += c + '<span style="font-size: 13pt;">' + esc(a.fpSubtitle) + '</span></p>\n';
+    if (a.fpDate) out += c + '<span style="font-size: 12pt;">[month_lower] [year]</span></p>\n';
+    out += c + '&nbsp;</p>\n';
+    if (a.fpHelpline) out += c + '<strong>Helpline: ' + esc(a.fpHelpline) + '</strong></p>\n';
+    if (a.fpWebsite) out += c + esc(a.fpWebsite) + '</p>\n';
+    if (a.fpMessage) out += c + '&nbsp;</p>\n' + c + lines(a.fpMessage) + '</p>\n';
+    if (a.fpCities) out += c + '&nbsp;</p>\n' + c + '<em>Meetings in:</em> [city_list]</p>\n';
+    return out;
+  }
+
+  /** Custom section (formats, phone list, notes) HTML from the plain answers. */
+  function customSection(a) {
+    var out = '', color = a.headColor || '#000000';
+    if (a.csFormats) out += bar('MEETING FORMATS', color) + '<p>[format_codes_used_basic]</p>\n';
+    if (a.csPhones) {
+      var n = Math.max(1, Math.min(60, parseInt(a.csPhoneLines, 10) || 24));
+      var row = '<tr>\n<td style="border-bottom-width: 1px; border-bottom-style: solid; border-bottom-color: #111111;"></td>\n</tr>\n';
+      out += bar('PHONE NUMBERS', color) + '<table style="width: 100%;" cellspacing="10" cellpadding="10">\n<tbody>\n' + new Array(n + 1).join(row) + '</tbody>\n</table>\n';
+    }
+    if (a.csNotes) out += bar((a.csNotesTitle || 'NOTES').toUpperCase(), color) + '<p>' + lines(a.csNotes) + '</p>\n';
+    if (a.csHtml) out += a.csHtml + '\n';
+    return out;
+  }
+
+  function Helper(mount) {
+    this.mount = mount;
+    this.engine = (mount.getAttribute('data-engine') || 'engine/').replace(/\/?$/, '/');
+    this.a = Object.assign({}, DEFAULTS);
+    this.base = null; // settings from an imported file
+    try {
+      var s = JSON.parse(localStorage.getItem(STORE) || 'null');
+      if (s) { this.a = Object.assign({}, DEFAULTS, s.a || {}); this.base = s.base || null; }
+    } catch (e) { /* private mode */ }
+    this.build();
+  }
+
+  Helper.prototype.save = function () {
+    try { localStorage.setItem(STORE, JSON.stringify({ a: this.a, base: this.base })); } catch (e) { /* ignore */ }
+    this.refreshOutput();
+  };
+
+  /** Full settings object built from the answers (and any imported file). */
+  Helper.prototype.config = function () {
+    var a = this.a;
+    var c = LoafOptions.normalize(this.base || {}, window.LoafLang);
+    c.loaf_title = a.title || (a.fpName ? a.fpName + ' Meeting List' : 'Meeting List');
+    c.root_server = String(a.server || '').trim().replace(/\/+$/, '');
+    c.service_bodies = (a.bodies || []).map(String);
+    c.recurse_service_bodies = a.recurse ? 1 : 0;
+    Object.assign(c, PAPER[a.paper] ? PAPER[a.paper].set : {});
+    c.content_font_size = Number(a.fontSize) || 9;
+    c.meeting_sort = a.sort;
+    c.time_clock = a.clock;
+    c.header_background_color = a.headColor;
+    if (!(this.base && a.keepFront)) c.front_page_content = frontPage(a);
+    if (!(this.base && a.keepCustom)) c.custom_section_content = customSection(a);
+    return c;
+  };
+
+  Helper.prototype.json = function () { return JSON.stringify(this.config(), null, 1); };
+
+  /* ---------------------------------------------------------------- UI */
+
+  Helper.prototype.field = function (key, label, input, help) {
+    var self = this;
+    var id = 'lh_' + key + '_' + Math.random().toString(36).slice(2, 7);
+    input.id = id;
+    var isCheck = input.type === 'checkbox';
+    if (isCheck) input.checked = !!this.a[key]; else input.value = this.a[key] == null ? '' : this.a[key];
+    input.addEventListener(isCheck || input.tagName === 'SELECT' ? 'change' : 'input', function () {
+      self.a[key] = isCheck ? input.checked : (input.type === 'number' ? Number(input.value) : input.value);
+      self.save();
+    });
+    var row = h('div', { class: 'lh-field' + (isCheck ? ' lh-check' : '') });
+    if (isCheck) { row.appendChild(h('label', { htmlFor: id }, [input, ' ' + label])); }
+    else { row.appendChild(h('label', { htmlFor: id, text: label })); row.appendChild(input); }
+    if (help) row.appendChild(h('p', { class: 'lh-help', text: help }));
+    return row;
+  };
+
+  Helper.prototype.step = function (n, title, intro, kids) {
+    return h('section', { class: 'lh-step' }, [h('h2', {}, [h('span', { class: 'lh-num', text: String(n) }), ' ' + title]), intro ? h('p', { class: 'lh-intro', text: intro }) : null].concat(kids));
+  };
+
+  Helper.prototype.build = function () {
+    var self = this, a = this.a, m = this.mount;
+    m.innerHTML = '';
+    m.classList.add('loaf-helper');
+
+    // 0. Start from a file (optional)
+    var fileIn = h('input', { type: 'file', accept: '.json,application/json' });
+    var startStatus = h('p', { class: 'lh-help', text: self.base ? 'Using settings from your file. Your answers below change them.' : '' });
+    fileIn.addEventListener('change', function () {
+      var f = fileIn.files[0];
+      if (!f) return;
+      f.text().then(function (t) { self.importText(t, startStatus); fileIn.value = ''; });
+    });
+    var start = h('details', { class: 'lh-start' }, [
+      h('summary', { text: 'Already have a settings file from Bread, Loaf or this helper? Start from it (optional)' }),
+      h('p', { class: 'lh-help', text: 'Choose the .json file. Everything in it is kept, and the answers below are filled in from it where they can be.' }),
+      fileIn, startStatus,
+      h('button', { type: 'button', class: 'lh-btn lh-link', text: 'Start over with a blank form', onclick: function () {
+        if (!confirm('Clear all answers and start over?')) return;
+        self.a = Object.assign({}, DEFAULTS); self.base = null; self.save(); self.build();
+      } })
+    ]);
+
+    // 1. Area
+    var serverIn = h('input', { type: 'url', placeholder: 'https://example.org/main_server' });
+    var findIn = h('input', { type: 'text', placeholder: 'Type your area or region name, for example Portland' });
+    var findStatus = h('p', { class: 'lh-help' });
+    var sbBox = h('div', { class: 'lh-sb' });
+    var serverRow = this.field('server', 'BMLT server address', serverIn, 'Filled in for you when you pick your area above. Only change it if you know your server.');
+    this.sbBox = sbBox;
+    var loadSb = h('button', { type: 'button', class: 'lh-btn', text: 'Show the areas on this server', onclick: function () { self.loadBodies(); } });
+    var step1 = this.step(1, 'Your area', 'Search for your area or region. This tells the meeting list where to get your meetings.', [
+      h('div', { class: 'lh-field' }, [h('label', { text: 'Find your area' }), findIn, findStatus]),
+      serverRow,
+      h('div', { class: 'lh-field' }, [h('label', { text: 'Areas to include' }), loadSb, sbBox,
+        h('p', { class: 'lh-help', text: 'Tick one or more. Ticking a region includes every area under it when the box below is ticked.' })]),
+      this.field('recurse', 'Include the areas and groups under the ones I ticked', h('input', { type: 'checkbox' }))
+    ]);
+    if (window.LoafAggregator) {
+      LoafAggregator.attach({
+        serverInput: serverIn, findInput: findIn, status: findStatus,
+        onPick: function (hit) {
+          a.server = hit.serverUrl.replace(/\/+$/, ''); serverIn.value = a.server;
+          findStatus.textContent = 'Looking up ' + hit.name + '…';
+          LoafContent.jsonp(a.server + '/client_interface/jsonp/?switcher=GetServiceBodies', 30000).then(function (list) {
+            var hitSb = LoafAggregator.matchOnServer(hit, list);
+            if (hitSb) {
+              a.bodies = [String(hitSb.id)];
+              if (!a.fpName) { a.fpName = hitSb.name; var fp = m.querySelector('[data-key=fpName]'); if (fp) fp.value = a.fpName; }
+              findStatus.textContent = 'Found ' + hitSb.name + '. It is ticked below.';
+            } else findStatus.textContent = 'Server found. Tick your area below.';
+            self.save();
+            self.showBodies(list);
+          }).catch(function (e) { findStatus.textContent = 'That server did not answer: ' + e.message; });
+        }
+      });
+    }
+
+    // 2. Paper
+    var cards = h('div', { class: 'lh-cards' });
+    Object.keys(PAPER).forEach(function (k) {
+      var p = PAPER[k];
+      var rb = h('input', { type: 'radio', name: 'lh-paper', value: k });
+      rb.checked = a.paper === k;
+      rb.addEventListener('change', function () { if (rb.checked) { a.paper = k; self.save(); } });
+      cards.appendChild(h('label', { class: 'lh-card lh-card-' + k }, [rb, h('span', { class: 'lh-pic' }, [h('i'), h('i'), h('i'), h('i')]), h('strong', { text: p.label }), h('small', { text: p.note })]));
+    });
+    var sortSel = h('select', {}, [h('option', { value: 'day', text: 'By day of the week' }), h('option', { value: 'city', text: 'By city' })]);
+    var clockSel = h('select', {}, [h('option', { value: '12', text: '7:00 PM' }), h('option', { value: '24', text: '19:00' })]);
+    var sizeIn = h('input', { type: 'number', min: 6, max: 14, step: 0.5 });
+    var step2 = this.step(2, 'Paper and layout', 'Pick how the printed list is folded.', [
+      cards,
+      h('div', { class: 'lh-row' }, [
+        this.field('sort', 'List meetings', sortSel),
+        this.field('clock', 'Show times like', clockSel),
+        this.field('fontSize', 'Text size (points)', sizeIn, '9 fits most lists. Use 8 or 8.5 if the list runs long.')
+      ]),
+      this.field('headColor', 'Color of the heading bars', h('input', { type: 'color' }))
+    ]);
+
+    // 3. Front page
+    var fpName = h('input', { type: 'text', placeholder: 'Leave empty to use the name from the server' });
+    fpName.setAttribute('data-key', 'fpName');
+    var step3 = this.step(3, 'Front page', 'Type what should be on the cover. No code needed.', [
+      this.field('fpName', 'Area name', fpName),
+      this.field('fpSubtitle', 'Line under the name', h('input', { type: 'text' })),
+      this.field('fpDate', 'Show the month and year', h('input', { type: 'checkbox' })),
+      this.field('fpHelpline', 'Helpline phone number', h('input', { type: 'text', placeholder: '(555) 555-5555' })),
+      this.field('fpWebsite', 'Website', h('input', { type: 'text', placeholder: 'www.example.org' })),
+      this.field('fpMessage', 'Message (optional)', h('textarea', { rows: 3 }), 'For example: "We do recover." Press Enter for a new line.'),
+      this.field('fpCities', 'List the cities that have meetings', h('input', { type: 'checkbox' })),
+      this.base ? this.field('keepFront', 'Keep the front page from my file instead', h('input', { type: 'checkbox' })) : null
+    ]);
+
+    // 4. Extra page
+    var step4 = this.step(4, 'Extra page', 'This goes after the meetings: format codes, a phone list and anything else.', [
+      this.field('csFormats', 'Meeting format codes (O = Open, C = Closed, and so on)', h('input', { type: 'checkbox' })),
+      this.field('csPhones', 'Blank lines for writing phone numbers', h('input', { type: 'checkbox' })),
+      this.field('csPhoneLines', 'How many lines', h('input', { type: 'number', min: 1, max: 60 })),
+      this.field('csNotesTitle', 'Heading for your own text (optional)', h('input', { type: 'text', placeholder: 'NOTES' })),
+      this.field('csNotes', 'Your own text (optional)', h('textarea', { rows: 4 }), 'Plain text. Press Enter for a new line.'),
+      h('details', { class: 'lh-adv' }, [
+        h('summary', { text: 'Advanced: paste HTML from another list' }),
+        this.field('csHtml', 'HTML to add at the end', h('textarea', { rows: 6, spellcheck: false }),
+          'Paste HTML exactly as it is, for example a block copied from Bread. Quotes and line breaks are handled for you.')
+      ]),
+      this.base ? this.field('keepCustom', 'Keep the extra page from my file instead', h('input', { type: 'checkbox' })) : null
+    ]);
+
+    // 5. Output
+    this.out = h('textarea', { class: 'lh-json', readOnly: true, rows: 8, spellcheck: false });
+    this.msg = h('p', { class: 'lh-help', role: 'status' });
+    this.preview = h('div', { class: 'lh-preview' });
+    var step5 = this.step(5, 'Get your file', 'Check the preview, then download the file or copy the text.', [
+      h('div', { class: 'lh-actions' }, [
+        h('button', { type: 'button', class: 'lh-btn', text: 'Preview the PDF', onclick: function () { self.showPreview(); } }),
+        h('button', { type: 'button', class: 'lh-btn lh-primary', text: 'Download config.json', onclick: function () { self.download(); } }),
+        h('button', { type: 'button', class: 'lh-btn', text: 'Copy the text', onclick: function () { self.copy(); } })
+      ]),
+      this.msg,
+      h('ol', { class: 'lh-howto' }, [
+        h('li', { text: 'Standalone app: put config.json in the app folder next to index.html, replacing the one there, and upload the folder to your host.' }),
+        h('li', { text: 'Pasting instead? Open config.json on your host, delete everything in it, and paste the copied text.' }),
+        h('li', { text: 'Loaf or Bread on WordPress: import the same file on the plugin’s Configurations and backup tab.' })
+      ]),
+      h('details', {}, [h('summary', { text: 'Show the text' }), this.out]),
+      this.preview
+    ]);
+
+    [start, step1, step2, step3, step4, step5].forEach(function (s) { m.appendChild(s); });
+    this.refreshOutput();
+    if (a.server) this.loadBodies(true);
+  };
+
+  Helper.prototype.loadBodies = function (quiet) {
+    var self = this, root = String(this.a.server || '').trim().replace(/\/+$/, '');
+    if (!root) { this.sbBox.textContent = 'Find your area first, or type the server address.'; return; }
+    if (!quiet) this.sbBox.textContent = 'Loading…';
+    LoafContent.jsonp(root + '/client_interface/jsonp/?switcher=GetServiceBodies', 30000)
+      .then(function (list) { self.showBodies(list); })
+      .catch(function (e) { self.sbBox.textContent = 'Could not load the areas: ' + e.message; });
+  };
+
+  Helper.prototype.showBodies = function (list) {
+    var self = this, box = this.sbBox, chosen = (this.a.bodies || []).map(String);
+    var byParent = {}, ids = {};
+    list.forEach(function (sb) { ids[sb.id] = 1; (byParent[sb.parent_id] = byParent[sb.parent_id] || []).push(sb); });
+    box.innerHTML = '';
+    box.classList.add('lh-sb-open');
+    var add = function (p, depth) {
+      (byParent[p] || []).sort(function (x, y) { return x.name.localeCompare(y.name); }).forEach(function (sb) {
+        var cb = h('input', { type: 'checkbox', value: String(sb.id) });
+        cb.checked = chosen.indexOf(String(sb.id)) !== -1;
+        var lab = h('label', {}, [cb, ' ' + sb.name]);
+        lab.style.paddingLeft = depth * 18 + 'px';
+        box.appendChild(lab);
+        add(sb.id, depth + 1);
+      });
+    };
+    Object.keys(byParent).forEach(function (p) { if (!ids[p]) add(p, 0); });
+    box.onchange = function () {
+      self.a.bodies = Array.prototype.map.call(box.querySelectorAll('input:checked'), function (c) { return c.value; });
+      self.save();
+    };
+    var first = box.querySelector('input:checked');
+    if (first) box.scrollTop = Math.max(0, first.parentNode.offsetTop - box.offsetTop - 40);
+  };
+
+  Helper.prototype.importText = function (text, status) {
+    var c;
+    try { c = LoafOptions.parseImport(text); } catch (e) { status.textContent = 'That file could not be read: ' + e.message; return; }
+    var a = this.a;
+    this.base = c;
+    if (c.loaf_title) a.title = c.loaf_title;
+    if (c.root_server) a.server = String(c.root_server).replace(/\/+$/, '');
+    if (c.service_bodies && c.service_bodies.length) a.bodies = c.service_bodies.map(String);
+    a.recurse = !!Number(c.recurse_service_bodies);
+    var paper = Object.keys(PAPER).filter(function (k) { return PAPER[k].set.page_fold === c.page_fold; })[0];
+    if (paper) a.paper = paper;
+    if (c.content_font_size) a.fontSize = Number(c.content_font_size);
+    if (c.meeting_sort === 'day' || c.meeting_sort === 'city') a.sort = c.meeting_sort;
+    if (c.time_clock === '12' || c.time_clock === '24') a.clock = c.time_clock;
+    if (/^#[0-9a-f]{6}$/i.test(c.header_background_color || '')) a.headColor = c.header_background_color;
+    a.keepFront = !!c.front_page_content;
+    a.keepCustom = !!c.custom_section_content;
+    this.save();
+    this.build();
+    var s = this.mount.querySelector('.lh-start');
+    if (s) { s.open = true; s.querySelector('.lh-help:last-of-type').textContent = 'Loaded. Your file’s front page and extra page are kept unless you untick "Keep…" in steps 3 and 4.'; }
+  };
+
+  Helper.prototype.refreshOutput = function () {
+    if (this.out) this.out.value = this.json();
+  };
+
+  Helper.prototype.check = function () {
+    if (!this.a.server) return 'Step 1: find your area first, so the list knows where your meetings are.';
+    if (!this.a.bodies || !this.a.bodies.length) return 'Step 1: tick at least one area.';
+    return '';
+  };
+
+  Helper.prototype.download = function () {
+    var problem = this.check();
+    this.msg.textContent = problem ? problem + ' The file was still made.' : 'Downloaded config.json.';
+    var a = h('a', { href: URL.createObjectURL(new Blob([this.json()], { type: 'application/json' })), download: 'config.json' });
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+
+  Helper.prototype.copy = function () {
+    var self = this, text = this.json();
+    var done = function () { self.msg.textContent = 'Copied. Paste it into config.json, replacing everything that was there.'; };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done, function () { self.selectText(); });
+    } else this.selectText();
+  };
+
+  Helper.prototype.selectText = function () {
+    var d = this.out.closest('details'); if (d) d.open = true;
+    this.out.focus(); this.out.select();
+    try { document.execCommand('copy'); this.msg.textContent = 'Copied. Paste it into config.json, replacing everything that was there.'; }
+    catch (e) { this.msg.textContent = 'Press Ctrl+C (or Cmd+C) to copy the selected text.'; }
+  };
+
+  Helper.prototype.showPreview = function () {
+    var problem = this.check();
+    this.preview.innerHTML = '';
+    if (problem) { this.msg.textContent = problem; return; }
+    this.msg.textContent = '';
+    var box = h('div', {});
+    this.preview.appendChild(box);
+    new LoafViewer(box, { config: this.config(), settingId: 1, fontsUrl: this.engine + 'fonts/', wheelchairUrl: this.engine + 'wheelchair.png', query: {} }).run().catch(function () {});
+  };
+
+  function boot() {
+    Array.prototype.forEach.call(document.querySelectorAll('.loaf-helper:not([data-ready])'), function (el) {
+      el.setAttribute('data-ready', '1');
+      el.loafHelper = new Helper(el);
+    });
+  }
+
+  window.LoafHelper = { Helper: Helper, frontPage: frontPage, customSection: customSection, boot: boot };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();

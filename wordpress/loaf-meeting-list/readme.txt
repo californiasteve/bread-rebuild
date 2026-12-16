@@ -2,7 +2,7 @@
 Tags: meeting list, bmlt, pdf, narcotics anonymous, bread
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.0.7
+Stable tag: 1.0.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,7 @@ Printable BMLT meeting lists as PDF, built from a link. A from-scratch, Bread-co
 * `/?current-meeting-list=1` builds and shows meeting list 1. Add `&download=1` to download it straight away, or `&nocache=1` to skip the published file.
 * `/?export-meeting-list=1` downloads the settings as JSON (blocked for protected lists).
 * `[bread_button current_meeting_list="1" label="Meeting list"]` and `[loaf_link current_meeting_list="1" download="1"]`.
+* `[loaf_setup_helper]` shows a step-by-step form that makes a settings file (config.json) for people who don't write code.
 
 == Frequently Asked Questions ==
 
