@@ -24,6 +24,7 @@ class Loaf_Settings
     /** Keys that hold booleans. */
     public const BOOL_KEYS = array(
         'recurse_service_bodies', 'extra_meetings_enabled', 'include_protection', 'include_additional_list',
+        'additional_list_virtual', 'additional_list_virtual_simple',
         'column_line', 'sslverify', 'suppress_heading', 'header_uppercase', 'header_bold', 'cont_header_shown',
         'remove_space', 'booklet_pages',
     );
@@ -234,6 +235,8 @@ class Loaf_Settings
         $fill_s('additional_list_language', '');
         $fill('weekday_start', '1');
         $fill('include_additional_list', false);
+        $fill('additional_list_virtual', false);
+        $fill('additional_list_virtual_simple', false);
         $fill('additional_list_format_key', '');
         $fill('additional_list_sort_order', 'name');
         if (! self::to_bool($o['include_protection'])) {

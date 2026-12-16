@@ -81,6 +81,13 @@ jQuery(function ($) {
   }
 
   // Service body chooser
+  // Rows marked data-show-if="key" show only while that checkbox is ticked.
+  $('tr[data-show-if]').each(function () {
+    var row = $(this), box = $('#loaf_' + row.data('show-if'));
+    var sync = function () { row.toggle(box.is(':checked')); };
+    box.on('change', sync); sync();
+  });
+
   $('.loaf-load-sb').on('click', function () {
     var input = $('#loaf_service_bodies');
     var box = $('.loaf-sb-list').removeAttr('hidden').text('Loading…');
