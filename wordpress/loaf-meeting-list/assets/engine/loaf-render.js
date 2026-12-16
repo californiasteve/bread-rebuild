@@ -1138,7 +1138,25 @@
     this.imageById = {};
     this.progress('Preparing content…');
     // Parse HTML sections.
+    // Meeting pieces are cleaned too: this maps their fonts the way mPDF does
+    // (e.g. "courier" -> DejaVu Sans Mono) and drops scripts and on* handlers
+    // that meeting data could carry. Templates repeat, so results are cached.
+    var cleaned = {};
+    var clean = function (s) {
+      if (!s) return s;
+      if (!Object.prototype.hasOwnProperty.call(cleaned, s)) {
+        var d = self.doc.createElement('div');
+        d.appendChild(self.parse(s));
+        cleaned[s] = d.innerHTML;
+      }
+      return cleaned[s];
+    };
     items.forEach(function (it) {
+      if (it.t === 'meeting') {
+        it.html = clean(it.html);
+        it.header = clean(it.header);
+        it.cont = clean(it.cont);
+      }
       if (it.t === 'html') it.frag = self.parse(it.html);
       if (it.t === 'pageheader' && it.html) {
         var f = self.parse(it.html);
