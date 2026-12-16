@@ -79,11 +79,24 @@
       '<strong><span style="color: #ffffff;">' + esc(text) + '</span></strong></td></tr></tbody></table>\n';
   }
 
+  /** The cover picture paragraph. alt="loaf-cover" lets a later upload replace it. */
+  function coverImage(a) {
+    return '<p style="text-align: center;"><img src="' + esc(a.fpImage) + '" alt="loaf-cover" style="width: ' + (parseInt(a.fpImageWidth, 10) || 60) + '%; height: auto;" /></p>\n';
+  }
+
+  /** Puts the picture into a front page kept from an imported file (top of the cover, after any [new_column]). */
+  function withCoverImage(html, a) {
+    html = String(html || '').replace(/<p[^>]*>\s*<img[^>]*alt="loaf-cover"[^>]*>\s*<\/p>\s*/i, '');
+    if (!a.fpImage) return html;
+    var m = /^\s*<p[^>]*>\s*\[new_column\]\s*<\/p>\s*/i.exec(html);
+    return m ? m[0] + coverImage(a) + html.slice(m[0].length) : coverImage(a) + html;
+  }
+
   /** Front page HTML from the plain answers. */
   function frontPage(a) {
     // [new_column] keeps the cover together in a column of its own on folded lists.
     var c = '<p style="text-align: center;">', out = (PAPER[a.paper] && /tri|quad/.test(PAPER[a.paper].set.page_fold) ? '<p>[new_column]</p>\n' : '') + c + '&nbsp;</p>\n';
-    if (a.fpImage) out += c + '<img src="' + esc(a.fpImage) + '" alt="" style="width: ' + (parseInt(a.fpImageWidth, 10) || 60) + '%; height: auto;" /></p>\n';
+    if (a.fpImage) out += coverImage(a);
     out += c + '<span style="font-size: 18pt;"><strong>' + (a.fpName ? esc(a.fpName) : '[service_body_1]') + '</strong></span></p>\n';
     if (a.fpSubtitle) out += c + '<span style="font-size: 13pt;">' + esc(a.fpSubtitle) + '</span></p>\n';
     if (a.fpDate) out += c + '<span style="font-size: 12pt;">[month_lower] [year]</span></p>\n';
@@ -114,7 +127,7 @@
   /**
    * Reads an uploaded picture into a data: URL for the settings file.
    * PNG/JPEG under 400 KB are kept as they are; anything else (WebP, SVG, big
-   * pictures) is drawn onto a canvas at most 1200 px wide and saved as PNG,
+   * pictures) is drawn onto a canvas at most 1000 px wide and saved as PNG,
    * which every PDF viewer can show.
    */
   function prepareImage(file) {
@@ -129,16 +142,16 @@
       return new Promise(function (res, rej) {
         var img = new Image();
         img.onload = function () {
-          var w = img.naturalWidth || 1200, hgt = img.naturalHeight || 600;
-          if (isSvg && w < 1200) { hgt = Math.round(hgt * 1200 / w); w = 1200; }
-          var scale = Math.min(1, 1200 / w);
+          var w = img.naturalWidth || 1000, hgt = img.naturalHeight || 600;
+          if (isSvg && w < 1000) { hgt = Math.round(hgt * 1000 / w); w = 1000; }
+          var scale = Math.min(1, 1000 / w);
           var cv = document.createElement('canvas');
           cv.width = Math.max(1, Math.round(w * scale)); cv.height = Math.max(1, Math.round(hgt * scale));
           cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
           var png = cv.toDataURL('image/png');
           var jpg = cv.toDataURL('image/jpeg', 0.9);
           // Photos are much smaller as JPEG; keep PNG for logos with transparency or sharp edges.
-          res(png.length > 900 * 1024 && !isSvg ? jpg : png);
+          res(png.length > 500 * 1024 && !isSvg && jpg.length < png.length ? jpg : png);
         };
         img.onerror = function () { rej(new Error('That picture could not be opened.')); };
         img.src = url;
@@ -159,8 +172,10 @@
   }
 
   Helper.prototype.save = function () {
-    try { localStorage.setItem(STORE, JSON.stringify({ a: this.a, base: this.base })); } catch (e) { /* ignore */ }
+    var ok = true;
+    try { localStorage.setItem(STORE, JSON.stringify({ a: this.a, base: this.base })); } catch (e) { ok = false; }
     this.refreshOutput();
+    return ok;
   };
 
   /** Full settings object built from the answers (and any imported file). */
@@ -189,6 +204,7 @@
     c.weekday_start = String(a.weekStart || '1');
     c.header_background_color = a.headColor;
     if (!(this.base && a.keepFront)) c.front_page_content = frontPage(a);
+    else c.front_page_content = withCoverImage(c.front_page_content, a);
     if (!(this.base && a.keepCustom)) c.custom_section_content = customSection(a);
     c.include_additional_list = !!a.addOn;
     if (a.addOn) {
@@ -355,8 +371,9 @@
       if (!f) return;
       imgStatus.textContent = 'Reading ' + f.name + '…';
       prepareImage(f).then(function (url) {
-        a.fpImage = url; self.save(); showImg();
-        imgStatus.textContent = 'Added ' + f.name + '. It is saved inside your settings file.';
+        a.fpImage = url; var stored = self.save(); showImg();
+        imgStatus.textContent = 'Added ' + f.name + '. It is saved inside your settings file.' +
+          (stored ? '' : ' This browser has no room to remember it after you leave the page, so download or copy your settings now.');
       }).catch(function (e) { imgStatus.textContent = e.message; });
       imgIn.value = '';
     });
@@ -374,7 +391,7 @@
       this.field('fpWebsite', 'Website', h('input', { type: 'text', placeholder: 'www.example.org' })),
       this.field('fpMessage', 'Message (optional)', h('textarea', { rows: 3 }), 'For example: "We do recover." Press Enter for a new line.'),
       this.field('fpCities', 'List the cities that have meetings', h('input', { type: 'checkbox' })),
-      this.base ? this.field('keepFront', 'Keep the front page from my file instead', h('input', { type: 'checkbox' })) : null
+      this.base ? this.field('keepFront', 'Keep the front page from my file instead', h('input', { type: 'checkbox' }), 'A picture you add above is still put at the top of it.') : null
     ]);
 
     // 4. Extra page
