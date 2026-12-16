@@ -26,6 +26,9 @@ jQuery(function ($) {
     if (!name || !cfg.templates[name]) return;
     if (!confirm('Replace the current meeting template with "' + name + '"?')) { $(this).val(''); return; }
     var html = cfg.templates[name];
+    var visual = window.tinymce && tinymce.get(id) && !tinymce.get(id).isHidden();
+    // Line templates use one line per line; the visual editor needs <br /> for that.
+    if (visual && /\{[a-z]/i.test(html)) html = '<p>' + html.split('\n').join('<br />') + '</p>';
     if (window.tinymce && tinymce.get(id) && !tinymce.get(id).isHidden()) tinymce.get(id).setContent(html);
     $('#' + id).val(html);
     $(this).val('');
@@ -81,6 +84,20 @@ jQuery(function ($) {
   }
 
   // Service body chooser
+  // Clickable fields for meeting templates.
+  $('.loaf-chips-mount').each(function () {
+    var id = $(this).data('editor');
+    if (!window.LoafTemplateFields) return;
+    this.appendChild(LoafTemplateFields.build({
+      buttonClass: 'button button-small',
+      insert: function (text) {
+        var ed = window.tinymce && tinymce.get(id);
+        if (ed && !ed.isHidden()) ed.insertContent(text);
+        else LoafTemplateFields.insertAtCursor(document.getElementById(id), text);
+      }
+    }));
+  });
+
   // Rows marked data-show-if="key" show only while that checkbox is ticked.
   $('tr[data-show-if]').each(function () {
     var row = $(this), box = $('#loaf_' + row.data('show-if'));
