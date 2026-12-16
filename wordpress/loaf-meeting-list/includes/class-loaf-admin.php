@@ -26,7 +26,7 @@ class Loaf_Admin
     public function menu(): void
     {
         $cap = current_user_can('manage_options') ? 'manage_options' : 'manage_bread';
-        add_menu_page(__('Meeting List', 'loaf'), __('Meeting List', 'loaf'), $cap, self::SLUG, array($this, 'page'), 'dashicons-media-document', 81);
+        add_menu_page(__('Loaf Meeting Schedule', 'loaf'), __('Loaf Meeting Schedule', 'loaf'), $cap, self::SLUG, array($this, 'page'), 'dashicons-media-document', 81);
     }
 
     public function notices(): void
@@ -268,7 +268,7 @@ class Loaf_Admin
         $tabs = $this->fields()['tabs'];
         ?>
 <div class="wrap loaf-admin">
-    <h1><?php esc_html_e('Meeting List', 'loaf'); ?> <span class="loaf-sub">– <?php echo esc_html($id . ': ' . Loaf_Settings::name($id)); ?></span></h1>
+    <h1><?php esc_html_e('Loaf Meeting Schedule', 'loaf'); ?> <span class="loaf-sub">– <?php echo esc_html($id . ': ' . Loaf_Settings::name($id)); ?></span></h1>
         <?php if ($saved) : ?>
         <div class="notice notice-success is-dismissible"><p><?php esc_html_e('Settings saved.', 'loaf'); ?></p></div>
         <?php endif; ?>

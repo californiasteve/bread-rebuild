@@ -2,7 +2,7 @@
 Tags: meeting list, bmlt, pdf, narcotics anonymous, bread
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,7 +20,7 @@ Printable BMLT meeting lists as PDF, built from a link. A from-scratch, Bread-co
 
 1. Upload the plugin zip under Plugins > Add New > Upload Plugin and activate it.
 2. If Bread is installed, deactivate Bread. Your Bread settings are shared and stay as they are.
-3. Open Meeting List in the admin menu.
+3. Open Loaf Meeting Schedule in the admin menu.
 
 == Links and shortcodes ==
 

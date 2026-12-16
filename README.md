@@ -23,7 +23,7 @@ A from-scratch rebuild of the [Bread](https://github.com/bmlt-enabled/bread) Wor
 
 1. Run `./build.sh` (or use a release zip) and upload `dist/loaf-meeting-list.zip` under Plugins > Add New > Upload Plugin.
 2. Deactivate Bread if it is installed. Loaf uses Bread's own settings (`bmlt_meeting_list_settings`, `bmlt_meeting_list_options`, `bmlt_meeting_list_options_N`), so nothing has to be moved and you can switch back.
-3. Open **Meeting List** in the admin menu.
+3. Open **Loaf Meeting Schedule** in the admin menu.
 
 Links and shortcodes:
 
