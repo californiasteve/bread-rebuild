@@ -19,11 +19,55 @@ A from-scratch rebuild of the [Bread](https://github.com/bmlt-enabled/bread) Wor
 
 `wordpress/loaf-meeting-list/assets/engine/` and `standalone/engine/` are copies made by `build.sh`. They are committed so each folder works as downloaded. Edit `engine/` and run `./build.sh`.
 
-## WordPress plugin
+## Installation
 
-1. Run `./build.sh` (or use a release zip) and upload `dist/loaf-meeting-list.zip` under Plugins > Add New > Upload Plugin.
-2. Deactivate Bread if it is installed. Loaf uses Bread's own settings (`bmlt_meeting_list_settings`, `bmlt_meeting_list_options`, `bmlt_meeting_list_options_N`), so nothing has to be moved and you can switch back.
+### Get the files
+
+Every [release](https://github.com/californiasteve/bread-rebuild/releases/latest) has two ready-made zips:
+
+* **`loaf-meeting-list.zip`**, the WordPress plugin ([direct download](https://github.com/californiasteve/bread-rebuild/releases/latest/download/loaf-meeting-list.zip))
+* **`loaf-standalone.zip`**, the standalone app for Wix, Google Sites and static hosting ([direct download](https://github.com/californiasteve/bread-rebuild/releases/latest/download/loaf-standalone.zip))
+
+If a release has no zips yet, use **Code > Download ZIP** on the repository page and unzip it. The plugin is the folder `wordpress/loaf-meeting-list` and the standalone app is the folder `standalone`. Developers can also run `./build.sh`, which writes both zips to `dist/`.
+
+### Install the WordPress plugin
+
+1. In WordPress, go to **Plugins > Add New Plugin > Upload Plugin**, choose `loaf-meeting-list.zip` and click **Install Now**, then **Activate**.
+   *Or* upload the `loaf-meeting-list` folder to `wp-content/plugins/` by FTP or your host's file manager, then activate it under **Plugins**.
+2. If Bread is installed, deactivate it (don't delete it). Loaf reads Bread's own saved settings, so your meeting lists, links and `[bread_button]` shortcodes keep working, and you can switch back at any time.
 3. Open **Loaf Meeting Schedule** in the admin menu.
+   * **BMLT server** tab: type your area or region in **Find your service body**, or enter your root server URL and click **Choose from server**.
+   * **Configurations and backup** tab: import Bread or Loaf `.json` files (several at once if you like). Each meeting list has a number.
+4. Put the link on your site: `https://your-site/?current-meeting-list=1` (change the number for other lists), or use the shortcode `[bread_button current_meeting_list="1" label="Meeting list"]`.
+5. Optional: under **Link and PDF**, choose whether the link builds a fresh PDF each time or serves a saved PDF file.
+
+To update, upload the new zip the same way and choose **Replace current with uploaded**. Your settings are kept.
+
+Needs WordPress 6.0 or newer and PHP 7.4 or newer. The PDF is made in the visitor's browser, so the server needs no PDF library.
+
+### Install the standalone app (Wix, Google Sites, GitHub Pages, any static host)
+
+The app is a few static files: `index.html` makes the meeting list, `editor.html` edits the settings, and `config.json` holds the settings.
+
+1. **Make your settings.** Unzip `loaf-standalone.zip` and open `editor.html` in a browser. Click **Import JSON** to load an export from Bread or Loaf, or fill in the tabs (start with the BMLT server tab). Click **Preview PDF** to check it, then **Export JSON**.
+2. **Save the settings** as `config.json`, replacing the example file in the `standalone` folder.
+3. **Put it online.** Upload the whole `standalone` folder to any host that serves plain files, such as:
+   * **GitHub Pages:** add the folder to a repository and turn on Pages under **Settings > Pages**.
+   * **Netlify Drop:** drag the folder onto app.netlify.com/drop.
+   * **Cloudflare Pages** or your own shared hosting (FTP).
+   Your meeting list is then at `https://…/standalone/index.html`.
+4. **Link to it from your site.**
+   * **Wix:** add a **Button**, choose **Link > Web address**, paste the `index.html` address and choose **Open in a new window**.
+   * **Google Sites:** **Insert > Button**, paste the address.
+   * Anything else: a normal link. Add `?download=1` to download the PDF straight away.
+
+**No host at all?** In the editor, open **Publish / embed** and click **Download single-file page**. You get one `.html` file with the engine and settings inside (fonts load from jsDelivr), which you can upload anywhere or paste into an HTML embed block. On Wix and Google Sites, embed blocks may block downloads, so a button that links to the page is the most reliable.
+
+**Several lists:** use `index.html?config=north.json` for another settings file. Or save **Export all meeting lists** from WordPress as `config.json` and pick a list with `index.html?current-meeting-list=2`.
+
+The app reads the BMLT server with JSONP, which every BMLT root server supports, so it works from any domain. Images in the settings must be on a site that allows cross-origin reads, or be uploaded next to the app.
+
+## WordPress plugin reference
 
 Links and shortcodes:
 
@@ -34,16 +78,6 @@ Links and shortcodes:
 Download or generate: under **Link and PDF**, choose "build fresh every time" or "serve the published PDF file". An editor publishes a file by opening the link and clicking **Save as the published PDF**; it is stored in `wp-content/uploads/loaf/`. The Bread "cache time" (hours) decides when a published file is treated as out of date.
 
 REST endpoints (`/wp-json/loaf/v1/…`): `bmlt/{id}` is a fallback BMLT proxy limited to the configured server and to read-only switchers; `image/{id}` fetches images the configuration itself uses (for logos on other sites without CORS); `pdf/{id}` stores a published PDF (editors only); `server` is an admin helper for testing a server and picking service bodies.
-
-## Standalone app (Wix, Google Sites, static hosting)
-
-1. Open `standalone/editor.html` from any web server (or from the hosted copy), import your Bread or Loaf JSON, adjust it, and click **Export JSON**.
-2. Save the file as `standalone/config.json` and upload the `standalone` folder to a static host: GitHub Pages, Netlify, Cloudflare Pages or shared hosting.
-3. Link to `…/standalone/index.html` from your site. On Wix, add a Button with a web address link that opens in a new window; on Google Sites, use Insert > Button. Add `?download=1` to download straight away, or `?config=other.json` to use another settings file.
-
-No host at all? In the editor, **Publish / embed > Download single-file page** makes one HTML file with everything inside (fonts load from jsDelivr).
-
-The app talks to the BMLT server with JSONP, which every BMLT root server supports, so it works from any domain. Images in the settings must be on a site that allows cross-origin reads (or be uploaded next to the app).
 
 ## How the engine maps Bread
 
