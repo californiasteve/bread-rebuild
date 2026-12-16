@@ -305,7 +305,8 @@
         (first ? 'padding-left:4px;border:1px solid #555;border-right:0;width:12%;' : 'border:1px solid #555;border-left:0;width:38%;') +
         "vertical-align:top;'>" + content + '</td>';
     };
-    var d = "<table style='width:100%;font-size:" + fontSize + "pt;line-height:" + lineHeight + ";'>";
+    // Fixed layout + wrapping keeps long names (e.g. "Lesbian,Gay,Bisexual,Transgender") inside the column.
+    var d = "<table style='width:100%;table-layout:fixed;overflow-wrap:anywhere;font-size:" + fontSize + "pt;line-height:" + lineHeight + ";'>";
     for (var i = 0; i < formats.length; i++) {
       d += '<tr>' + cell(formats[i].key_string, true) + cell(formats[i].name_string, false);
       i++;
