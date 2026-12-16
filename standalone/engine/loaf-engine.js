@@ -5,7 +5,7 @@
  */
 (function (root) {
   'use strict';
-  var VERSION = '1.0.11';
+  var VERSION = '1.0.12';
 
   function queryParams(search) {
     var q = {};
@@ -28,6 +28,7 @@
   function generate(args) {
     var query = args.query || queryParams();
     var options = root.LoafOptions.normalize(args.config, root.LoafLang, query);
+    root.LoafContent.applyVirtualList(options);
     var progress = args.progress || function () {};
     var bmlt = new root.LoafContent.Bmlt(options, { proxy: args.bmltProxy, preloaded: args.preloaded, fetcher: args.fetcher, query: query, timeout: args.timeout });
     var gen = new root.LoafContent.Generator({

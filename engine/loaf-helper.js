@@ -50,7 +50,7 @@
     paper: 'tri', paperSize: '', fontSize: 9, sort: 'day', mainGroup: 'day', subGroup: '', lang: 'en', weekStart: '1', clock: '12', times: '',
     fpImage: '', fpImageWidth: '60', fpName: '', fpSubtitle: 'Meeting List', fpDate: true, fpHelpline: '', fpWebsite: '', fpMessage: '', fpCities: false,
     headColor: '#000000',
-    addOn: false, addTitle: 'VIRTUAL MEETINGS', addBy: 'format', addFormat: '@Virtual@', addQuery: '', addSort: 'same', addLang: '',
+    addOn: false, addTitle: 'VIRTUAL MEETINGS', addBy: 'format', addFormat: '@Virtual@', addQuery: '', addSort: 'same', addLang: '', addSimple: false,
     csFormats: true, csPhones: true, csPhoneLines: 24, csNotesTitle: '', csNotes: '', csHtml: '',
     keepFront: false, keepCustom: false
   };
@@ -202,6 +202,11 @@
       c.additional_list_custom_query = a.addBy === 'query' ? q : '';
       c.additional_list_sort_order = a.addSort || 'same';
       c.additional_list_language = a.addLang || '';
+      var virt = a.addBy === 'format' && String(a.addFormat).trim() === '@Virtual@';
+      c.additional_list_virtual = virt;
+      c.additional_list_virtual_simple = virt && !!a.addSimple;
+    } else {
+      c.additional_list_virtual = false; c.additional_list_virtual_simple = false;
     }
     return c;
   };
@@ -392,18 +397,24 @@
     var addSortSel = h('select', {}, [['same', 'Same as main list'], ['name', 'Group name'], ['weekday_tinyint,start_time', 'Weekday and time']].map(function (x) { return h('option', { value: x[0], text: x[1] }); }));
     var addLangs = this.languages || { en: 'English' };
     var addLangSel = h('select', {}, [h('option', { value: '', text: 'Same as main list' })].concat(Object.keys(addLangs).map(function (k) { return h('option', { value: k, text: addLangs[k] }); })));
-    var fmtRow = this.field('addFormat', 'Format', addFmt, 'Pick from the list or type a format code. These meetings are listed here and stay in the main list too.');
+    var fmtRow = this.field('addFormat', 'Format', addFmt, 'Pick from the list or type a format code. These meetings are listed here and stay in the main list too, except @Virtual@: virtual meetings move out of the main list.');
     fmtRow.appendChild(addList);
     var qRow = this.field('addQuery', 'Custom query', h('input', { type: 'text', placeholder: '&formats=54' }),
       'Added to the BMLT search. Formats are ID numbers, for example &formats=54 (pick a format above to see its code). Your areas from step 1 are added unless the query has its own services[]. The main list is not changed.');
+    var simpleRow = this.field('addSimple', 'List them by day and time only (no address)', h('input', { type: 'checkbox' }),
+      'Shows each virtual meeting\u2019s time, name, formats, link and phone number under its weekday, with no location details.');
     var addBox = h('div', { class: 'lh-sub' }, [
       this.field('addTitle', 'Heading', h('input', { type: 'text' })),
-      this.field('addBy', 'Which meetings', bySel), fmtRow, qRow,
+      this.field('addBy', 'Which meetings', bySel), fmtRow, simpleRow, qRow,
       h('div', { class: 'lh-row' }, [this.field('addSort', 'Order', addSortSel), this.field('addLang', 'Language', addLangSel)])
     ]);
-    var syncAdd = function () { addBox.hidden = !a.addOn; fmtRow.hidden = a.addBy !== 'format'; qRow.hidden = a.addBy !== 'query'; };
+    var syncAdd = function () {
+      addBox.hidden = !a.addOn; fmtRow.hidden = a.addBy !== 'format'; qRow.hidden = a.addBy !== 'query';
+      simpleRow.hidden = a.addBy !== 'format' || String(a.addFormat).trim() !== '@Virtual@';
+    };
     var addOnRow = this.field('addOn', 'Add a separate list (for example virtual meetings)', h('input', { type: 'checkbox' }));
     addOnRow.addEventListener('change', syncAdd); bySel.addEventListener('change', syncAdd);
+    addFmt.addEventListener('input', syncAdd); addFmt.addEventListener('change', syncAdd);
     syncAdd();
     var step4 = this.step(4, 'Extra page', 'This goes after the meetings: a separate list, format codes, a phone list and anything else.', [
       addOnRow, addBox,
@@ -500,6 +511,8 @@
     else if (c.additional_list_custom_query) { a.addBy = 'query'; a.addQuery = c.additional_list_custom_query; }
     if (c.additional_list_sort_order) a.addSort = c.additional_list_sort_order;
     a.addLang = c.additional_list_language || '';
+    if (c.additional_list_virtual) { a.addOn = true; a.addBy = 'format'; a.addFormat = '@Virtual@'; }
+    a.addSimple = !!c.additional_list_virtual_simple;
     if (c.weekday_language) a.lang = c.weekday_language;
     if (c.weekday_start) a.weekStart = String(c.weekday_start);
     if (c.time_clock === '12' || c.time_clock === '24') a.clock = c.time_clock;

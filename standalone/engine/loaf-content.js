@@ -433,7 +433,9 @@
     var o = this.o = Object.assign({}, ctx.options);
     this.suppress = !!o.suppress_heading;
     var sort = o.meeting_sort;
-    if (includeAdditional > 0) {
+    if (includeAdditional > 0 && o.additional_list_virtual_simple) {
+      sort = 'day'; // by weekday, then time; headings stay as set
+    } else if (includeAdditional > 0) {
       if (o.additional_list_sort_order === 'name') { sort = 'group'; this.suppress = true; }
       else if (o.additional_list_sort_order === 'weekday_tinyint,start_time') { sort = 'day'; this.suppress = true; }
     }
@@ -934,7 +936,13 @@
     var list = this.meetings;
     var self = this;
     var lang = o.additional_list_language || o.weekday_language;
-    if (!o.additional_list_format_key) {
+    if (o.additional_list_virtual_simple) {
+      template = VIRTUAL_TEMPLATE;
+      var t = function (m) { return String(m.start_time || '').replace(/^(\d):/, '0$1:'); };
+      list = this.rawMeetings.slice().sort(function (a, b) {
+        return (+a.weekday_tinyint - +b.weekday_tinyint) || (t(a) < t(b) ? -1 : t(a) > t(b) ? 1 : 0);
+      }).map(function (m) { return self.enhancer.enhance(Object.assign({}, m), lang, self.fm); });
+    } else if (!o.additional_list_format_key) {
       var r = this.data.additional;
       list = (r && r.meetings) ? r.meetings : (Array.isArray(r) ? r : []);
       list = list.map(function (m) { return self.enhancer.enhance(Object.assign({}, m), lang, self.fm, true); });
@@ -1006,7 +1014,37 @@
     return items;
   };
 
+  /** Day and time only: no street, city or other location details. */
+  var VIRTUAL_TEMPLATE = '<table style="width: 100%;" cellspacing="0" cellpadding="1"><tbody><tr>' +
+    '<td style="width: 5em; border-bottom: 1px solid #dddddd; vertical-align: top;"><strong>start_time</strong></td>' +
+    '<td style="border-bottom: 1px solid #dddddd; vertical-align: top;"><strong>meeting_name</strong> (formats)<br />' +
+    'virtual_meeting_link<br />phone_meeting_number<br />virtual_meeting_additional_info<br /><em>comments</em></td>' +
+    '</tr></tbody></table>';
+
+  /**
+   * "Move all virtual meetings to this list": turns on the separate list with
+   * the @Virtual@ format key and, when no section places it, adds a VIRTUAL
+   * MEETINGS list at the start of the custom section so the moved meetings
+   * are not lost.
+   */
+  function applyVirtualList(o) {
+    var on = function (v) { return v === true || v === 1 || v === '1' || v === 'true' || v === 'on'; };
+    o.additional_list_virtual = on(o.additional_list_virtual);
+    o.additional_list_virtual_simple = o.additional_list_virtual && on(o.additional_list_virtual_simple);
+    if (!o.additional_list_virtual) return o;
+    o.include_additional_list = false; // Bread: true keeps the matching meetings in the main list as well
+    o.additional_list_format_key = '@Virtual@';
+    var placed = /\[(additional_meetinglist|service_meetings)\]/.test(String(o.front_page_content || '') + String(o.custom_section_content || ''));
+    if (!placed) {
+      var bar = '<table style="width: 100%;"><tbody><tr><td style="padding: 2pt; text-align: center; background-color: ' + (o.header_background_color || '#000000') +
+        ';"><strong><span style="color: ' + (o.header_text_color || '#ffffff') + ';">VIRTUAL MEETINGS</span></strong></td></tr></tbody></table>';
+      o.custom_section_content = bar + '\n<p>[additional_meetinglist]</p>\n' + String(o.custom_section_content || '');
+    }
+    return o;
+  }
+
   root.LoafContent = {
+    applyVirtualList: applyVirtualList,
     wpautop: wpautop,
     stripslashes: stripslashes,
     escapeHtml: escapeHtml,

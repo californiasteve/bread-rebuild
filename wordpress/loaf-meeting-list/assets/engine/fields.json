@@ -76,7 +76,9 @@
       {"key": "margin_footer", "type": "number", "label": "Footer distance from bottom (mm)", "step": 0.5}
     ]},
     {"id": "additional", "label": "Additional list", "fields": [
-      {"key": "include_additional_list", "type": "checkbox", "label": "Move matching meetings to a separate list", "help": "Place it with [additional_meetinglist] on the front page or custom section."},
+      {"key": "additional_list_virtual", "type": "checkbox", "label": "Move all virtual meetings to this list", "help": "Online and phone-only meetings leave the main list and are listed here. Hybrid meetings stay in the main list and are listed here too. If neither the front page nor the custom section has [additional_meetinglist], a VIRTUAL MEETINGS list is added at the start of the custom section."},
+      {"key": "additional_list_virtual_simple", "type": "checkbox", "label": "List virtual meetings by day and time only (no address)", "show_if": "additional_list_virtual", "help": "Each virtual meeting shows its time, name, formats, link, phone number and notes under its weekday. No street, city or other location details."},
+      {"key": "include_additional_list", "type": "checkbox", "label": "Also keep these meetings in the main list", "help": "Unticked, the meetings in the separate list are taken out of the main list. Place the separate list with [additional_meetinglist] on the front page or custom section."},
       {"key": "additional_list_format_key", "type": "text", "label": "Format code for the separate list", "help": "A format code such as ASM, or @Virtual@ for virtual meetings, or @F2F@ for in-person meetings."},
       {"key": "additional_list_custom_query", "type": "text", "label": "Or: custom query for the separate list", "help": "Used when no format code is given."},
       {"key": "additional_list_sort_order", "type": "select", "label": "Sort the separate list by", "options": {"same": "Same as main list", "name": "Group name", "weekday_tinyint,start_time": "Weekday and time"}},

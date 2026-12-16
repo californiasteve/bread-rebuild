@@ -109,6 +109,8 @@
     fillString(o, 'additional_list_language', '');
     fill(o, 'weekday_start', '1');
     fill(o, 'include_additional_list', false);
+    fill(o, 'additional_list_virtual', false);
+    fill(o, 'additional_list_virtual_simple', false);
     fill(o, 'additional_list_format_key', '');
     fill(o, 'additional_list_sort_order', 'name');
     if (!bool(o.include_protection)) o.protection_password = '';
@@ -179,6 +181,7 @@
     renamed(s, 'asm_custom_query', 'additional_list_custom_query');
     renamed(s, 'asm_template_content', 'additional_list_template_content');
     ['recurse_service_bodies', 'extra_meetings_enabled', 'include_protection', 'include_additional_list',
+     'additional_list_virtual', 'additional_list_virtual_simple',
       'column_line', 'sslverify', 'suppress_heading', 'header_uppercase', 'header_bold', 'cont_header_shown',
       'remove_space', 'booklet_pages'].forEach(function (k) { s[k] = bool(s[k]); });
     if (s.weekday_language === 'dk') s.weekday_language = 'da';

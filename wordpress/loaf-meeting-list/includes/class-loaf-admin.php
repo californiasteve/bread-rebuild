@@ -445,7 +445,8 @@ class Loaf_Admin
         $k = $f['key'];
         $v = $o[$k] ?? '';
         $id = 'loaf_' . $k;
-        echo '<tr><th scope="row"><label for="' . esc_attr($id) . '">' . esc_html($f['label']) . '</label></th><td>';
+        $show_if = isset($f['show_if']) ? ' data-show-if="' . esc_attr($f['show_if']) . '"' : '';
+        echo '<tr' . $show_if . '><th scope="row"><label for="' . esc_attr($id) . '">' . esc_html($f['label']) . '</label></th><td>';
         switch ($f['type']) {
             case 'checkbox':
                 echo '<input type="checkbox" id="' . esc_attr($id) . '" name="' . esc_attr($k) . '" value="1" ' . checked(! empty($v), true, false) . '>';

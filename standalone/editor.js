@@ -65,7 +65,14 @@
     var box = $('ed-fields');
     box.innerHTML = '';
     var tab = fields.tabs.filter(function (t) { return t.id === activeTab; })[0];
-    tab.fields.forEach(function (f) { box.appendChild(fieldEl(f)); });
+    tab.fields.forEach(function (f) {
+      var el = fieldEl(f);
+      if (f.show_if) { el.hidden = !config[f.show_if]; el.setAttribute('data-show-if', f.show_if); }
+      box.appendChild(el);
+    });
+    box.addEventListener('change', function () {
+      box.querySelectorAll('[data-show-if]').forEach(function (el) { el.hidden = !config[el.getAttribute('data-show-if')]; });
+    });
   }
 
   function fieldEl(f) {
