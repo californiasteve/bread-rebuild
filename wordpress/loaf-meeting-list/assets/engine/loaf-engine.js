@@ -5,7 +5,7 @@
  */
 (function (root) {
   'use strict';
-  var VERSION = '1.0.13';
+  var VERSION = '1.0.14';
 
   function queryParams(search) {
     var q = {};
