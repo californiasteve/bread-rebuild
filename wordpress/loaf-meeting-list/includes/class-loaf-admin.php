@@ -575,30 +575,49 @@ class Loaf_Admin
     private function manage_tab(int $id, array $o, bool $can): void
     {
         ?>
-        <h2><?php esc_html_e('This configuration', 'loaf'); ?></h2>
+        <div class="loaf-card">
+        <h2><?php esc_html_e('Configuration Manager', 'loaf'); ?></h2>
+        <p><?php esc_html_e('Loaf can support multiple meeting lists. Each meeting list has an integer ID and a text description that help you identify the configuration (or "settings") that will be used to generate the meeting list. The ID of the configuration is used in the link that generates the meeting list (e.g. ?current-meeting-list=2 generates the meeting list with ID 2).', 'loaf'); ?></p>
+
+        <h3><?php esc_html_e('Current Meeting List', 'loaf'); ?></h3>
+        <p><?php esc_html_e('Meeting List ID:', 'loaf'); ?> <strong><?php echo esc_html($id); ?></strong></p>
         <form method="post">
             <?php wp_nonce_field('loaf_rename'); ?>
             <input type="hidden" name="loaf_action" value="rename">
             <input type="hidden" name="current-meeting-list" value="<?php echo esc_attr($id); ?>">
-            <p><?php esc_html_e('Meeting list ID:', 'loaf'); ?> <strong><?php echo esc_html($id); ?></strong>
-            (<?php esc_html_e('used in the link as ?current-meeting-list=', 'loaf'); ?><?php echo esc_html($id); ?>)</p>
-            <p><label><?php esc_html_e('Name:', 'loaf'); ?> <input type="text" name="setting_descr" value="<?php echo esc_attr(Loaf_Settings::name($id)); ?>"></label>
-            <?php submit_button(__('Rename', 'loaf'), 'secondary', 'submit', false); ?></p>
+            <p><label for="loaf-setting-descr"><?php esc_html_e('Configuration Name:', 'loaf'); ?></label>
+            <input type="text" id="loaf-setting-descr" name="setting_descr" value="<?php echo esc_attr(Loaf_Settings::name($id)); ?>">
+            <?php submit_button(__('Save Configuration Name', 'loaf'), 'primary', 'submit', false); ?></p>
         </form>
+
+        <h3><?php esc_html_e('Configuration Selection', 'loaf'); ?></h3>
+        <form method="get">
+            <input type="hidden" name="page" value="<?php echo esc_attr(self::SLUG); ?>">
+            <input type="hidden" name="tab" value="manage">
+            <p><label for="loaf-load-config"><?php esc_html_e('Select Configuration:', 'loaf'); ?></label>
+            <select id="loaf-load-config" name="current-meeting-list">
+                <?php foreach (Loaf_Settings::all() as $sid => $sname) : ?>
+                <option value="<?php echo esc_attr($sid); ?>" <?php selected($sid, $id); ?>><?php echo esc_html($sid . ': ' . $sname); ?></option>
+                <?php endforeach; ?>
+            </select>
+            <?php submit_button(__('Load Configuration', 'loaf'), 'primary', '', false); ?></p>
+        </form>
+        <hr>
         <form method="post" class="loaf-inline">
             <?php wp_nonce_field('loaf_duplicate'); ?>
             <input type="hidden" name="loaf_action" value="duplicate">
             <input type="hidden" name="current-meeting-list" value="<?php echo esc_attr($id); ?>">
-            <?php submit_button(__('Duplicate this configuration', 'loaf'), 'secondary', 'submit', false); ?>
+            <?php submit_button(__('Duplicate Current Configuration', 'loaf'), 'primary', 'submit', false); ?>
         </form>
         <?php if ($id > 1 && $can) : ?>
         <form method="post" class="loaf-inline" onsubmit="return confirm('<?php echo esc_js(__('Delete this configuration? This cannot be undone.', 'loaf')); ?>');">
             <?php wp_nonce_field('loaf_delete'); ?>
             <input type="hidden" name="loaf_action" value="delete">
             <input type="hidden" name="current-meeting-list" value="<?php echo esc_attr($id); ?>">
-            <?php submit_button(__('Delete this configuration', 'loaf'), 'delete', 'submit', false); ?>
+            <?php submit_button(__('Delete Current Configuration', 'loaf'), 'delete', 'submit', false); ?>
         </form>
         <?php endif; ?>
+        </div>
 
         <h2><?php esc_html_e('Export', 'loaf'); ?></h2>
         <p><?php esc_html_e('Download these settings as a .json file. The file has the same format as Bread\'s export, so Bread, Loaf and the Loaf standalone app can all read it.', 'loaf'); ?></p>
