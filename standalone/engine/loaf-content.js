@@ -523,7 +523,8 @@
     var self = this;
     meetings.forEach(function (v) {
       var t = self.additionalTest(v, includeAdditional === 1);
-      if ((includeAdditional < 0 && t) || (includeAdditional > 0 && !t)) return;
+      // A custom-query list has no format key: every meeting it returned belongs in it.
+      if ((includeAdditional < 0 && t) || (includeAdditional > 0 && !t && self.o.additional_list_format_key)) return;
       var main = String(self.headerItem(v, 'main_'));
       if (!map[main]) { map[main] = { subs: {}, subOrder: [] }; order.push(main); }
       var sub = levels === 2 ? String(self.headerItem(v, 'sub')) : '0';

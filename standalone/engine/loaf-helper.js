@@ -50,6 +50,7 @@
     paper: 'tri', paperSize: '', fontSize: 9, sort: 'day', mainGroup: 'day', subGroup: '', lang: 'en', weekStart: '1', clock: '12', times: '',
     fpImage: '', fpImageWidth: '60', fpName: '', fpSubtitle: 'Meeting List', fpDate: true, fpHelpline: '', fpWebsite: '', fpMessage: '', fpCities: false,
     headColor: '#000000',
+    addOn: false, addTitle: 'VIRTUAL MEETINGS', addBy: 'format', addFormat: '@Virtual@', addQuery: '', addSort: 'same', addLang: '',
     csFormats: true, csPhones: true, csPhoneLines: 24, csNotesTitle: '', csNotes: '', csHtml: '',
     keepFront: false, keepCustom: false
   };
@@ -97,6 +98,8 @@
   /** Custom section (formats, phone list, notes) HTML from the plain answers. */
   function customSection(a) {
     var out = '', color = a.headColor || '#000000';
+    // Bread skips [additional_meetinglist] at the very start of a section, so its heading always comes first.
+    if (a.addOn) out += bar((a.addTitle || 'ADDITIONAL MEETINGS').toUpperCase(), color) + '<p>[additional_meetinglist]</p>\n';
     if (a.csFormats) out += bar('MEETING FORMATS', color) + '<p>[format_codes_used_basic]</p>\n';
     if (a.csPhones) {
       var n = Math.max(1, Math.min(60, parseInt(a.csPhoneLines, 10) || 24));
@@ -187,6 +190,19 @@
     c.header_background_color = a.headColor;
     if (!(this.base && a.keepFront)) c.front_page_content = frontPage(a);
     if (!(this.base && a.keepCustom)) c.custom_section_content = customSection(a);
+    c.include_additional_list = !!a.addOn;
+    if (a.addOn) {
+      c.additional_list_format_key = a.addBy === 'format' ? String(a.addFormat || '').trim() : '';
+      var q = String(a.addQuery || '').trim();
+      if (q && q.charAt(0) !== '&') q = '&' + q;
+      // Keep the separate list to the chosen areas unless the query names its own.
+      if (q && !/services(\[\]|%5B%5D)?=/i.test(q)) {
+        q += (c.service_bodies || []).map(function (id) { return '&services[]=' + encodeURIComponent(id); }).join('') + (c.recurse_service_bodies ? '&recursive=1' : '');
+      }
+      c.additional_list_custom_query = a.addBy === 'query' ? q : '';
+      c.additional_list_sort_order = a.addSort || 'same';
+      c.additional_list_language = a.addLang || '';
+    }
     return c;
   };
 
@@ -357,7 +373,40 @@
     ]);
 
     // 4. Extra page
-    var step4 = this.step(4, 'Extra page', 'This goes after the meetings: format codes, a phone list and anything else.', [
+    var addFmt = h('input', { type: 'text', placeholder: '@Virtual@ or a format code such as SPK' });
+    var addList = h('datalist', { id: 'lh-formats-' + Math.random().toString(36).slice(2, 7) });
+    addFmt.setAttribute('list', addList.id);
+    var fillFormats = function () {
+      addList.innerHTML = '';
+      [['@Virtual@', 'Virtual meetings (online and hybrid)'], ['@F2F@', 'In-person meetings (including hybrid)']].forEach(function (x) { addList.appendChild(h('option', { value: x[0], text: x[1] })); });
+      var root = String(a.server || '').trim().replace(/\/+$/, '');
+      if (!root || !window.LoafContent) return;
+      LoafContent.jsonp(root + '/client_interface/jsonp/?switcher=GetFormats', 30000).then(function (list) {
+        (list || []).sort(function (x, y) { return String(x.key_string).localeCompare(String(y.key_string)); }).forEach(function (f) {
+          addList.appendChild(h('option', { value: f.key_string, text: f.key_string + ' - ' + f.name_string }));
+        });
+      }).catch(function () { /* the text box still works */ });
+    };
+    addFmt.addEventListener('focus', function () { if (addList.options.length < 3) fillFormats(); });
+    var bySel = h('select', {}, [h('option', { value: 'format', text: 'Meetings with a format' }), h('option', { value: 'query', text: 'A custom BMLT query' })]);
+    var addSortSel = h('select', {}, [['same', 'Same as main list'], ['name', 'Group name'], ['weekday_tinyint,start_time', 'Weekday and time']].map(function (x) { return h('option', { value: x[0], text: x[1] }); }));
+    var addLangs = this.languages || { en: 'English' };
+    var addLangSel = h('select', {}, [h('option', { value: '', text: 'Same as main list' })].concat(Object.keys(addLangs).map(function (k) { return h('option', { value: k, text: addLangs[k] }); })));
+    var fmtRow = this.field('addFormat', 'Format', addFmt, 'Pick from the list or type a format code. These meetings are listed here and stay in the main list too.');
+    fmtRow.appendChild(addList);
+    var qRow = this.field('addQuery', 'Custom query', h('input', { type: 'text', placeholder: '&formats=54' }),
+      'Added to the BMLT search. Formats are ID numbers, for example &formats=54 (pick a format above to see its code). Your areas from step 1 are added unless the query has its own services[]. The main list is not changed.');
+    var addBox = h('div', { class: 'lh-sub' }, [
+      this.field('addTitle', 'Heading', h('input', { type: 'text' })),
+      this.field('addBy', 'Which meetings', bySel), fmtRow, qRow,
+      h('div', { class: 'lh-row' }, [this.field('addSort', 'Order', addSortSel), this.field('addLang', 'Language', addLangSel)])
+    ]);
+    var syncAdd = function () { addBox.hidden = !a.addOn; fmtRow.hidden = a.addBy !== 'format'; qRow.hidden = a.addBy !== 'query'; };
+    var addOnRow = this.field('addOn', 'Add a separate list (for example virtual meetings)', h('input', { type: 'checkbox' }));
+    addOnRow.addEventListener('change', syncAdd); bySel.addEventListener('change', syncAdd);
+    syncAdd();
+    var step4 = this.step(4, 'Extra page', 'This goes after the meetings: a separate list, format codes, a phone list and anything else.', [
+      addOnRow, addBox,
       this.field('csFormats', 'Meeting format codes (O = Open, C = Closed, and so on)', h('input', { type: 'checkbox' })),
       this.field('csPhones', 'Blank lines for writing phone numbers', h('input', { type: 'checkbox' })),
       this.field('csPhoneLines', 'How many lines', h('input', { type: 'number', min: 1, max: 60 })),
@@ -446,6 +495,11 @@
     if (SORTS.some(function (x) { return x[0] === c.meeting_sort; })) a.sort = c.meeting_sort;
     if (c.main_grouping) a.mainGroup = c.main_grouping;
     a.subGroup = c.subgrouping || '';
+    a.addOn = !!Number(c.include_additional_list) || c.include_additional_list === true;
+    if (c.additional_list_format_key) { a.addBy = 'format'; a.addFormat = c.additional_list_format_key; }
+    else if (c.additional_list_custom_query) { a.addBy = 'query'; a.addQuery = c.additional_list_custom_query; }
+    if (c.additional_list_sort_order) a.addSort = c.additional_list_sort_order;
+    a.addLang = c.additional_list_language || '';
     if (c.weekday_language) a.lang = c.weekday_language;
     if (c.weekday_start) a.weekStart = String(c.weekday_start);
     if (c.time_clock === '12' || c.time_clock === '24') a.clock = c.time_clock;
