@@ -8,3 +8,7 @@
 .loaf-inline{display:inline-block;margin-right:8px}
 .loaf-admin .wp-editor-wrap{max-width:900px}
 .loaf-card{background:#fff;border:1px solid #dcdcde;padding:4px 16px 16px;max-width:900px;margin:12px 0}.loaf-card h2{color:#2271b1;font-weight:400}.loaf-card label{margin-right:6px}.loaf-card input[type=text]{min-width:220px}
+/* Rounded tabs */
+.loaf-tabs .nav-tab{border-radius:8px 8px 0 0}
+.loaf-tab{border-radius:0 8px 8px 8px}
+.loaf-card{border-radius:8px}
