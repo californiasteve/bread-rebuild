@@ -269,10 +269,11 @@
       h('summary', { text: 'Already have a settings file from Bread, Loaf or this helper? Start from it (optional)' }),
       h('p', { class: 'lh-help', text: 'Choose the .json file. Everything in it is kept, and the answers below are filled in from it where they can be.' }),
       fileIn, startStatus,
-      h('button', { type: 'button', class: 'lh-btn lh-link', text: 'Start over with a blank form', onclick: function () {
-        if (!confirm('Clear all answers and start over?')) return;
-        self.a = Object.assign({}, DEFAULTS); self.base = null; self.save(); self.build();
-      } })
+      h('button', { type: 'button', class: 'lh-btn lh-link', text: 'Start over with a blank form', onclick: function () { self.clear(); } })
+    ]);
+    var topBar = h('div', { class: 'lh-topbar' }, [
+      h('span', { class: 'lh-help', text: self.base ? 'Started from your file.' : 'Your answers are saved in this browser as you go.' }),
+      h('button', { type: 'button', class: 'lh-btn lh-clear', text: 'Clear form', title: 'Clear every answer and any file you loaded', onclick: function () { self.clear(); } })
     ]);
 
     // 1. Area
@@ -456,7 +457,8 @@
       h('div', { class: 'lh-actions' }, [
         h('button', { type: 'button', class: 'lh-btn', text: 'Preview the PDF', onclick: function () { self.showPreview(); } }),
         h('button', { type: 'button', class: 'lh-btn lh-primary', text: 'Download config.json', onclick: function () { self.download(); } }),
-        h('button', { type: 'button', class: 'lh-btn', text: 'Copy the text', onclick: function () { self.copy(); } })
+        h('button', { type: 'button', class: 'lh-btn', text: 'Copy the text', onclick: function () { self.copy(); } }),
+        h('button', { type: 'button', class: 'lh-btn lh-clear', text: 'Clear form', onclick: function () { self.clear(); } })
       ]),
       this.msg,
       h('ol', { class: 'lh-howto' }, [
@@ -468,7 +470,7 @@
       this.preview
     ]);
 
-    [start, step1, step2, step3, step4, step5].forEach(function (s) { m.appendChild(s); });
+    [topBar, start, step1, step2, step3, step4, step5].forEach(function (s) { m.appendChild(s); });
     this.refreshOutput();
     if (a.server) this.loadBodies(true);
   };
@@ -542,6 +544,20 @@
     this.build();
     var s = this.mount.querySelector('.lh-start');
     if (s) { s.open = true; s.querySelector('.lh-help:last-of-type').textContent = 'Loaded. Your file’s front page and extra page are kept unless you untick "Keep…" in steps 3 and 4.'; }
+  };
+
+  /** Clears every answer, the loaded file and the picture, and shows a blank form. */
+  Helper.prototype.clear = function () {
+    if (!confirm('Clear the form? This removes all your answers, the picture and any settings file you loaded. Download your file first if you want to keep it.')) return;
+    this.a = Object.assign({}, DEFAULTS);
+    this.base = null;
+    try { localStorage.removeItem(STORE); } catch (e) { /* ignore */ }
+    this.build();
+    this.save();
+    if (this.msg) this.msg.textContent = '';
+    var t = this.mount.querySelector('.lh-topbar .lh-help');
+    if (t) t.textContent = 'The form was cleared. Start again at step 1.';
+    if (this.mount.scrollIntoView) this.mount.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   Helper.prototype.refreshOutput = function () {
