@@ -27,7 +27,11 @@
 <script type="application/json" id="loaf-config"></script>
 </head>
 <body style="margin:0;background:#f6f7f7">
-<div class="loaf-viewer" style="padding-bottom:0"><h1 id="loaf-title">Meeting List</h1></div>
+<div class="loaf-viewer" style="padding-bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+  <h1 id="loaf-title">Meeting List</h1>
+  <!-- Opens the setup helper. Delete this link to hide the button from visitors. -->
+  <a id="loaf-setup-link" href="setup.html" style="display:inline-block;padding:8px 14px;border:1px solid #2271b1;border-radius:6px;background:#fff;color:#2271b1;text-decoration:none;font:14px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">Setup</a>
+</div>
 <div id="loaf-viewer"></div>
 <script>
 (function () {
