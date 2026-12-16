@@ -53,6 +53,20 @@
       b.addEventListener('click', function () { activeTab = t.id; renderTabs(); renderFields(); });
       nav.appendChild(b);
     });
+    var gb = h('button', { type: 'button', class: 'ed-guide-tab' + (activeTab === 'guide' ? ' on' : '') }, 'Info and setup guide');
+    gb.addEventListener('click', function () { activeTab = 'guide'; renderTabs(); renderFields(); });
+    nav.appendChild(gb);
+  }
+
+  var guideData = null;
+  function renderGuide(box) {
+    var draw = function () { guideData.context = 'standalone'; guideData.fields = fields; guideData.languages = languages; LoafGuide.render(box, guideData); };
+    if (guideData) return draw();
+    box.textContent = 'Loading the guide…';
+    fetch('engine/guide.json').then(function (r) { return r.json(); }).then(function (g) {
+      guideData = { guide: g };
+      if (activeTab === 'guide') draw();
+    }).catch(function () { box.textContent = 'The guide could not be loaded.'; });
   }
 
   function optionsFor(f) {
@@ -64,6 +78,7 @@
   function renderFields() {
     var box = $('ed-fields');
     box.innerHTML = '';
+    if (activeTab === 'guide') return renderGuide(box);
     var tab = fields.tabs.filter(function (t) { return t.id === activeTab; })[0];
     tab.fields.forEach(function (f) {
       var el = fieldEl(f);

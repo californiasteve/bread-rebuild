@@ -72,7 +72,8 @@ class Loaf_Admin
         wp_enqueue_style('loaf-admin', LOAF_URL . 'assets/admin/admin.css', array(), LOAF_VERSION);
         wp_enqueue_script('loaf-aggregator', LOAF_URL . 'assets/engine/loaf-aggregator.js', array(), LOAF_VERSION, true);
         wp_enqueue_script('loaf-template-fields', LOAF_URL . 'assets/engine/loaf-template-fields.js', array(), LOAF_VERSION, true);
-        wp_enqueue_script('loaf-admin', LOAF_URL . 'assets/admin/admin.js', array('jquery', 'wp-color-picker', 'loaf-aggregator', 'loaf-template-fields'), LOAF_VERSION, true);
+        wp_enqueue_script('loaf-guide', LOAF_URL . 'assets/engine/loaf-guide.js', array(), LOAF_VERSION, true);
+        wp_enqueue_script('loaf-admin', LOAF_URL . 'assets/admin/admin.js', array('jquery', 'wp-color-picker', 'loaf-aggregator', 'loaf-template-fields', 'loaf-guide'), LOAF_VERSION, true);
         $id = $this->current_id();
         $o = Loaf_Settings::get($id);
         wp_localize_script(
@@ -82,6 +83,7 @@ class Loaf_Admin
                 'restUrl' => esc_url_raw(rest_url('loaf/v1/')),
                 'nonce' => wp_create_nonce('wp_rest'),
                 'settingId' => $id,
+                'engineUrl' => LOAF_URL . 'assets/engine/',
                 'templates' => $this->fields()['templates'] ?? array(),
                 'serviceBodies' => array_values(array_map('strval', $o['service_bodies'])),
             )
@@ -412,6 +414,7 @@ class Loaf_Admin
         <?php endforeach; ?>
         <a href="#loaf-tab-publish" data-tab="publish" class="nav-tab<?php echo $tab === 'publish' ? ' nav-tab-active' : ''; ?>"><?php esc_html_e('Link and PDF', 'loaf'); ?></a>
         <a href="#loaf-tab-manage" data-tab="manage" class="nav-tab<?php echo $tab === 'manage' ? ' nav-tab-active' : ''; ?>"><?php esc_html_e('Configurations and backup', 'loaf'); ?></a>
+        <a href="#loaf-tab-guide" data-tab="guide" class="nav-tab loaf-guide-tab<?php echo $tab === 'guide' ? ' nav-tab-active' : ''; ?>"><?php esc_html_e('Info and setup guide', 'loaf'); ?></a>
     </nav>
     <form method="post" id="loaf-settings-form" class="loaf-form">
         <?php wp_nonce_field('loaf_save'); ?>
@@ -436,6 +439,9 @@ class Loaf_Admin
     </div>
     <div class="loaf-tab" id="loaf-tab-manage" <?php echo $tab === 'manage' ? '' : 'hidden'; ?>>
         <?php $this->manage_tab($id, $o, $can); ?>
+    </div>
+    <div class="loaf-tab" id="loaf-tab-guide" <?php echo $tab === 'guide' ? '' : 'hidden'; ?>>
+        <div id="loaf-guide-mount"><p><?php esc_html_e('Loading the guide…', 'loaf'); ?></p></div>
     </div>
 </div>
         <?php

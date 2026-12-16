@@ -17,6 +17,20 @@ jQuery(function ($) {
     }
   });
 
+  // Info and setup guide: drawn from engine/guide.json + fields.json on first open.
+  var guideDrawn = false;
+  function drawGuide() {
+    var mount = document.getElementById('loaf-guide-mount');
+    if (guideDrawn || !mount || !window.LoafGuide || $('#loaf-tab-guide').is('[hidden]')) return;
+    guideDrawn = true;
+    LoafGuide.load(cfg.engineUrl).then(function (d) {
+      d.context = 'wp';
+      LoafGuide.render(mount, d);
+    }).catch(function () { guideDrawn = false; mount.textContent = 'The guide could not be loaded.'; });
+  }
+  $('.loaf-tabs .nav-tab').on('click', drawGuide);
+  drawGuide();
+
   $('.loaf-color').wpColorPicker();
 
   // Meeting templates

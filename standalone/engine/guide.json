@@ -1,0 +1,159 @@
+{
+ "title": "Info and setup guide",
+ "sections": [
+  {
+   "title": "What Loaf does",
+   "body": [
+    "Loaf makes a printable meeting list (PDF) from your BMLT server. The PDF is built in the visitor's browser when they click your link, so it always shows the latest meetings and needs nothing special on your web host.",
+    "Settings files are the same as Bread's. You can import an export from Bread 2.x, and files exported from Loaf can go back into Bread.",
+    "The same engine runs the WordPress plugin and the standalone app (for Wix, Google Sites, GitHub Pages and other simple hosts)."
+   ]
+  },
+  {
+   "title": "Set up in 6 steps",
+   "list": [
+    "BMLT server tab: type your area name in `Find your service body` and pick it. That fills in the server and the service body. Or paste your server address and click `Choose from server`.",
+    "Page layout tab: pick the paper size and the fold (tri-fold, quad-fold, booklet, full page).",
+    "Meetings tab: pick a meeting template from `Start from a template…`, then choose how meetings are grouped (weekday, city and so on).",
+    "Front page and Custom section tabs: write the cover and the back page. Shortcodes such as `[service_body_1]`, `[month_lower] [year]` and `[format_codes_used_basic]` fill themselves in.",
+    "Save, then click `Generate meeting list` at the top to check the PDF.",
+    "Put the link on your site: `?current-meeting-list=1` after your site address, or the `[bread_button]` shortcode. More in Links and shortcodes below."
+   ],
+   "note": "Already using Bread? Export your settings from Bread, then import the file on the Configurations and backup tab. Everything carries over."
+  },
+  {
+   "title": "Standalone app (no WordPress)",
+   "list": [
+    "Open `setup.html` for five plain-language steps, or `editor.html` for every setting.",
+    "Download `config.json` and put it next to `index.html`, replacing the example file.",
+    "Upload the folder to your host. Your meeting list link is the address of `index.html`. Add `?download=1` to start the download straight away.",
+    "Several lists: export them all into one file and link to `index.html?current-meeting-list=2` and so on."
+   ]
+  },
+  {
+   "title": "Links and shortcodes",
+   "list": [
+    "`?current-meeting-list=1` makes the PDF for list 1. Change the number for other lists. Add `&download=1` to download instead of showing it.",
+    "`?export-meeting-list=1` downloads that list's settings file (password-protected lists stay private).",
+    "`[bread_button]` or `[loaf_button label=\"Meeting list\" current_meeting_list=\"2\"]` shows a button. `[loaf_link]` shows a plain link.",
+    "`[city_list]` lists every city that has a meeting, A to Z, in your page or in the PDF.",
+    "`[loaf_setup_helper]` puts the step-by-step setup helper on any page."
+   ]
+  },
+  {
+   "title": "Shortcodes inside the PDF",
+   "list": [
+    "`[service_body_1]` (name in capitals), `[service_body_1_name]`, `[service_body_1_helpline]`, `[service_body_1_url]`, `[service_body_1_description]`. Use 2, 3 and so on for your other service bodies.",
+    "`[month]`, `[month_lower]`, `[month_upper]`, `[year]`, `[date]`, `[meeting_count]`, `[city_list]`.",
+    "`[format_codes_used_basic]` lists the formats your meetings use. Also `_detailed`, `_large`, and `[format_codes_all_basic]` for every format on the server; `_es` and `_fr` for Spanish and French.",
+    "`[additional_meetinglist]` places the separate list (see the Additional list tab).",
+    "`[new_column]` and `[page_break]` move what follows to a new column or page. `[page_break no_page_number]` also hides that page's number.",
+    "`[QRCode code=\"https://example.org\" size=\"1\"]` prints a QR code (size 1 is about 25 mm)."
+   ]
+  },
+  {
+   "title": "Writing a meeting template",
+   "list": [
+    "Line templates: put fields in `{curly braces}`. Each line prints as a line. Text in `[square brackets]` is left out when a field inside it is empty, so `[Room: {info}]` only prints when there is room info. Click a field button under the template to insert it.",
+    "Bread templates still work: bare field names such as `time`, `group`, `location`, `city` and `formats` are replaced, usually inside a table.",
+    "Common fields: time, day, group, formats, format_names, location, info, street, city, county, state, zip, comments, wheelchair, virtual_meeting_link, phone_meeting_number, virtual_meeting_additional_info, area_name, hrs, mins. Any BMLT field name works too."
+   ]
+  },
+  {
+   "title": "Tips",
+   "list": [
+    "List too long? Lower the meetings font size by half a point, or reduce margins and the gap between columns.",
+    "Meetings in the wrong column order: they always fill a column top to bottom before moving right.",
+    "No meetings found: check the server address ends in `/main_server` and the service body is ticked.",
+    "A picture does not show: the image must be reachable from the web, or uploaded into the setup helper so it is saved inside the settings file."
+   ]
+  }
+ ],
+ "settings": {
+  "root_server": "The address of your BMLT server, ending in /main_server. The service body search fills it in for you.",
+  "service_bodies": "The areas or regions whose meetings go on the list. Tick one or more after loading them from the server.",
+  "recurse_service_bodies": "Also include every area and group under the service bodies you ticked. Leave on for a region list.",
+  "custom_query": "For advanced use: extra BMLT search terms added to the meeting search, such as &formats=17 or &services[]=12. Leave empty normally.",
+  "used_format_1": "Only list meetings that have this format (by format ID number). Leave empty for all meetings.",
+  "extra_meetings": "Meeting ID numbers from other service bodies to add to this list, for example a neighboring area's meeting near your border.",
+  "weekday_language": "Language for day names, headings like (cont), and format descriptions.",
+  "weekday_start": "Which day the list starts with.",
+  "page_size": "The sheet of paper the PDF prints on.",
+  "page_fold": "How the sheet is laid out: quad-fold (4 columns, folded in four), tri-fold (3 columns), half-fold booklet, full page, flyer (3 per sheet) or pocket (2 per sheet).",
+  "page_orientation": "Landscape or portrait. Folded layouts set this for you.",
+  "booklet_columns": "Number of meeting columns on each page of a booklet or full-page list.",
+  "booklet_pages": "For full-page lists printed as a booklet: adds blank pages so the count is a multiple of 4 and the last page lands on the back cover.",
+  "margin_top": "Space at the top of each page, in millimeters.",
+  "margin_bottom": "Space at the bottom of each page, in millimeters.",
+  "margin_left": "Space at the left edge, in millimeters.",
+  "margin_right": "Space at the right edge, in millimeters.",
+  "column_gap": "Space between columns, in millimeters. Fold lines fall in the middle of this gap.",
+  "column_line": "Draw a thin line between columns, handy as a fold guide.",
+  "col_color": "Color of the line between columns.",
+  "base_font": "The font for the whole list. DejaVu covers most languages. Helvetica, Times and Courier make smaller files but only cover Latin letters.",
+  "google_font_family": "Use a Google font instead, such as Open Sans or Roboto. It is downloaded when the PDF is made; if it cannot be loaded, the font above is used.",
+  "watermark": "Address of a picture printed faintly behind every page, such as a logo.",
+  "include_protection": "Stops people from editing the PDF. Printing and copying text still work.",
+  "front_page_content": "The cover: what prints in the front column or page. Use the editor like a word processor and add shortcodes such as [service_body_1] or [month_lower] [year].",
+  "front_page_font_size": "Text size on the front page, in points.",
+  "front_page_line_height": "Spacing between lines on the front page. 1 is tight, 1.2 is roomier.",
+  "city_list_separator": "What goes between city names in [city_list]: commas or dashes.",
+  "meeting_template_content": "How each meeting looks. Pick a starting template, then edit it. See Writing a meeting template above.",
+  "content_font_size": "Text size of the meetings, in points. This has the biggest effect on how many pages the list needs.",
+  "content_line_height": "Spacing between lines in the meetings.",
+  "meeting_sort": "How meetings are grouped under headings: by weekday, city, group name, county, borough, neighborhood, state, a mix such as weekday and city, or a user defined field.",
+  "main_grouping": "Only for User defined: the BMLT field used for headings, such as location_municipality for city.",
+  "subgrouping": "Only for User defined: an optional second field for sub-headings under each heading.",
+  "sub_header_shown": "For two-level groupings like weekday and city: hide the sub-headings, show them, or combine them with the main heading.",
+  "suppress_heading": "Hide all headings and print the meetings as one continuous list.",
+  "cont_header_shown": "When a group of meetings continues in a new column, repeat its heading with (cont).",
+  "header_font_size": "Text size of the headings, in points.",
+  "header_text_color": "Color of the heading text.",
+  "header_background_color": "Color of the heading bars.",
+  "header_uppercase": "Print headings in capital letters.",
+  "header_bold": "Print headings in bold.",
+  "time_clock": "12 hour (7:00 PM), 24 hour (19:00) or French style (19h00).",
+  "time_option": "Print just the start time, or the start and end time (worked out from each meeting's length), or a short range such as 7 - 8 PM.",
+  "remove_space": "Removes the space before AM/PM and around the dash, such as 8:00PM-9:00PM.",
+  "wheelchair_size": "Size of the wheelchair icon, such as 15px.",
+  "borough_suffix": "Word added after borough names in headings.",
+  "county_suffix": "Word added after county names in headings, such as County.",
+  "neighborhood_suffix": "Word added after neighborhood names in headings.",
+  "city_suffix": "Word added after city names in headings, when they are used as a second choice.",
+  "custom_section_content": "The back page or last column: format codes, phone lists, notes, the separate list and anything else.",
+  "custom_section_font_size": "Text size in the custom section, in points.",
+  "custom_section_line_height": "Spacing between lines in the custom section.",
+  "pageheader_content": "Optional text printed at the top of every meeting page, such as the area name.",
+  "pageheader_fontsize": "Text size of the page header.",
+  "pageheader_textcolor": "Color of the page header text.",
+  "pageheader_backgroundcolor": "Color behind the page header.",
+  "margin_header": "Distance of the page header from the top edge, in millimeters.",
+  "nonmeeting_footer": "Footer on pages without meetings (booklet and full page). {PAGENO} prints the page number.",
+  "meeting1_footer": "Footer on meeting pages. {PAGENO} prints the page number.",
+  "meeting2_footer": "Footer on pages of the separate list.",
+  "pagenumbering_font_size": "Text size of the footers.",
+  "margin_footer": "Distance of the footer from the bottom edge, in millimeters.",
+  "additional_list_virtual": "Takes online and phone-only meetings out of the main list and lists them separately. Hybrid meetings stay in the main list and also show here.",
+  "additional_list_virtual_simple": "Lists those virtual meetings by weekday and time with the link and phone number, without any address.",
+  "include_additional_list": "Ticked, the meetings in the separate list also stay in the main list. Unticked, they are taken out of it.",
+  "additional_list_format_key": "Which meetings go in the separate list: a format code such as SPK, @Virtual@ for virtual meetings, or @F2F@ for in-person meetings.",
+  "additional_list_custom_query": "Instead of a format: BMLT search terms for the separate list, such as &formats=54. Format numbers, not codes.",
+  "additional_list_sort_order": "Order of the separate list: same as the main list, by group name, or by weekday and time.",
+  "additional_list_language": "Language of the separate list, if different from the main list.",
+  "additional_list_template_content": "How each meeting in the separate list looks. Leave empty to use the meeting template."
+ },
+ "wp_tabs": [
+  {
+   "title": "Link and PDF",
+   "body": [
+    "Choose whether the link builds a fresh PDF each time or serves a saved copy, and save a published PDF that loads instantly."
+   ]
+  },
+  {
+   "title": "Configurations and backup",
+   "body": [
+    "Create, rename and delete meeting lists; export one or all lists to a file; import Bread or Loaf files as new lists or into an existing one. Each list has its own number for ?current-meeting-list=N."
+   ]
+  }
+ ]
+}
