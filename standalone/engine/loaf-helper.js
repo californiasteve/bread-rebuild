@@ -60,6 +60,141 @@
   }
   function lines(s) { return esc(s).replace(/\r?\n/g, '<br>'); }
 
+  /* ---------- small text editor (bold, size, color, alignment, lists) ---------- */
+
+  var RICH_TAGS = { B: 'strong', STRONG: 'strong', I: 'em', EM: 'em', U: 'u', SPAN: 'span', FONT: 'span', P: 'p', DIV: 'p', BR: 'br', UL: 'ul', OL: 'ol', LI: 'li', A: 'a', SUB: 'sub', SUP: 'sup' };
+  var RICH_STYLES = ['font-size', 'color', 'background-color', 'text-align', 'font-weight', 'font-style', 'text-decoration'];
+  var FONT_PT = { 1: 8, 2: 10, 3: 12, 4: 14, 5: 18, 6: 24 };
+
+  /** Old answers were plain text; newer ones are HTML from the editor. */
+  function richHtml(v) {
+    v = String(v || '');
+    return /<[a-z][^>]*>/i.test(v) ? v : lines(v);
+  }
+
+  /** Keeps only simple formatting, so pasted or typed content prints cleanly. */
+  function cleanRich(node) {
+    var out = '';
+    Array.prototype.forEach.call(node.childNodes, function (n) {
+      if (n.nodeType === 3) { out += esc(n.nodeValue); return; }
+      if (n.nodeType !== 1) return;
+      var tag = RICH_TAGS[n.tagName];
+      var inner = cleanRich(n);
+      if (!tag) { out += inner; return; }
+      if (tag === 'br') { out += '<br>'; return; }
+      var st = [];
+      RICH_STYLES.forEach(function (k) { var v = n.style && n.style.getPropertyValue(k); if (v) st.push(k + ': ' + v); });
+      if (n.tagName === 'FONT') {
+        if (n.getAttribute('color')) st.push('color: ' + n.getAttribute('color'));
+        var sz = n.getAttribute('size');
+        if (sz && FONT_PT[sz]) st.push('font-size: ' + FONT_PT[sz] + 'pt');
+      }
+      if (n.getAttribute('align')) st.push('text-align: ' + n.getAttribute('align'));
+      if (tag === 'span' && !st.length) { out += inner; return; }
+      var attrs = st.length ? ' style="' + esc(st.join('; ')) + ';"' : '';
+      if (tag === 'a') { var href = n.getAttribute('href') || ''; if (!/^(https?:|mailto:|tel:)/i.test(href)) { out += inner; return; } attrs += ' href="' + esc(href) + '"'; }
+      if ((tag === 'p') && !inner.replace(/<br>|&nbsp;|\s/g, '')) inner = '&nbsp;';
+      out += '<' + tag + attrs + '>' + inner + '</' + tag + '>';
+    });
+    return out;
+  }
+
+  /**
+   * A contenteditable box with a toolbar. Acts like a form input for Helper.field():
+   * it has .value (HTML) and fires 'input' when changed.
+   */
+  function richEditor(opts) {
+    opts = opts || {};
+    var area = h('div', { class: 'lh-rich-area', contentEditable: 'true' });
+    area.setAttribute('role', 'textbox');
+    area.setAttribute('aria-multiline', 'true');
+    if (opts.align) area.style.textAlign = opts.align;
+    var wrap = h('div', { class: 'lh-rich' });
+    var saved = null;
+    var keep = function () {
+      var sel = window.getSelection();
+      if (sel.rangeCount && area.contains(sel.getRangeAt(0).commonAncestorContainer)) saved = sel.getRangeAt(0).cloneRange();
+    };
+    var restore = function () {
+      area.focus();
+      if (saved) { var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(saved); }
+    };
+    var changed = function () { area.dispatchEvent(new Event('input', { bubbles: true })); };
+    var cmd = function (c, v) {
+      restore();
+      try { document.execCommand('styleWithCSS', false, false); } catch (e) { /* old browsers */ }
+      document.execCommand(c, false, v == null ? null : v);
+      keep(); changed();
+    };
+    var btn = function (label, title, fn, cls) {
+      var b = h('button', { type: 'button', class: 'lh-rich-btn' + (cls ? ' ' + cls : ''), title: title, text: label });
+      b.setAttribute('aria-label', title);
+      b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      b.addEventListener('click', fn);
+      return b;
+    };
+    var size = h('select', { class: 'lh-rich-size', title: 'Text size' }, [h('option', { value: '', text: 'Size' })].concat(
+      [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28].map(function (n) { return h('option', { value: String(n), text: n + ' pt' }); })));
+    size.addEventListener('change', function () {
+      if (!size.value) return;
+      restore();
+      try { document.execCommand('styleWithCSS', false, false); } catch (e) { /* ignore */ }
+      document.execCommand('fontSize', false, '7');
+      var made = [];
+      Array.prototype.forEach.call(area.querySelectorAll('font[size="7"]'), function (f) {
+        var sp = document.createElement('span');
+        sp.style.fontSize = size.value + 'pt';
+        while (f.firstChild) sp.appendChild(f.firstChild);
+        f.parentNode.replaceChild(sp, f);
+        made.push(sp);
+      });
+      size.value = '';
+      // Keep the same words selected, so color or bold can be added next.
+      if (made.length) {
+        var r = document.createRange();
+        r.setStartBefore(made[0]); r.setEndAfter(made[made.length - 1]);
+        var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      }
+      keep(); changed();
+    });
+    var color = h('input', { type: 'color', class: 'lh-rich-color', title: 'Text color', value: '#000000' });
+    color.addEventListener('input', function () { cmd('foreColor', color.value); });
+    var bar = h('div', { class: 'lh-rich-bar' }, [
+      btn('B', 'Bold', function () { cmd('bold'); }, 'lh-b'),
+      btn('I', 'Italic', function () { cmd('italic'); }, 'lh-i'),
+      btn('U', 'Underline', function () { cmd('underline'); }, 'lh-u'),
+      size, color,
+      btn('Left', 'Align left', function () { cmd('justifyLeft'); }),
+      btn('Center', 'Center', function () { cmd('justifyCenter'); }),
+      btn('Right', 'Align right', function () { cmd('justifyRight'); }),
+      btn('• List', 'Bulleted list', function () { cmd('insertUnorderedList'); }),
+      btn('1. List', 'Numbered list', function () { cmd('insertOrderedList'); }),
+      btn('Clear', 'Remove formatting from the selected text', function () { cmd('removeFormat'); })
+    ]);
+    area.addEventListener('keyup', keep);
+    area.addEventListener('mouseup', keep);
+    area.addEventListener('blur', keep);
+    // Paste as plain text, so styles from Word or web pages don't come along.
+    area.addEventListener('paste', function (e) {
+      var t = (e.clipboardData || window.clipboardData).getData('text/plain');
+      if (t == null) return;
+      e.preventDefault();
+      document.execCommand('insertText', false, t);
+    });
+    wrap.appendChild(bar);
+    wrap.appendChild(area);
+    Object.defineProperty(wrap, 'value', {
+      get: function () {
+        var html = cleanRich(area);
+        return html.replace(/<br>|&nbsp;|<[^>]+>|\s/g, '') ? html : '';
+      },
+      set: function (v) { area.innerHTML = richHtml(v); }
+    });
+    // Helper.field() points its label at the editor.
+    Object.defineProperty(wrap, 'id', { get: function () { return area.id; }, set: function (v) { area.id = v; } });
+    return wrap;
+  }
+
   function h(tag, attrs, kids) {
     var e = document.createElement(tag);
     Object.keys(attrs || {}).forEach(function (k) {
@@ -103,7 +238,7 @@
     out += c + '&nbsp;</p>\n';
     if (a.fpHelpline) out += c + '<strong>Helpline: ' + esc(a.fpHelpline) + '</strong></p>\n';
     if (a.fpWebsite) out += c + esc(a.fpWebsite) + '</p>\n';
-    if (a.fpMessage) out += c + '&nbsp;</p>\n' + c + lines(a.fpMessage) + '</p>\n';
+    if (a.fpMessage) out += c + '&nbsp;</p>\n<div style="text-align: center;">' + richHtml(a.fpMessage) + '</div>\n';
     if (a.fpCities) out += c + '&nbsp;</p>\n' + c + '<em>Meetings in:</em> [city_list]</p>\n';
     return out;
   }
@@ -119,7 +254,7 @@
       var row = '<tr>\n<td style="border-bottom-width: 1px; border-bottom-style: solid; border-bottom-color: #111111;"></td>\n</tr>\n';
       out += bar('PHONE NUMBERS', color) + '<table style="width: 100%;" cellspacing="10" cellpadding="10">\n<tbody>\n' + new Array(n + 1).join(row) + '</tbody>\n</table>\n';
     }
-    if (a.csNotes) out += bar((a.csNotesTitle || 'NOTES').toUpperCase(), color) + '<p>' + lines(a.csNotes) + '</p>\n';
+    if (a.csNotes) out += bar((a.csNotesTitle || 'NOTES').toUpperCase(), color) + '<div>' + richHtml(a.csNotes) + '</div>\n';
     if (a.csHtml) out += a.csHtml + '\n';
     return out;
   }
@@ -390,7 +525,7 @@
       this.field('fpDate', 'Show the month and year', h('input', { type: 'checkbox' })),
       this.field('fpHelpline', 'Helpline phone number', h('input', { type: 'text', placeholder: '(555) 555-5555' })),
       this.field('fpWebsite', 'Website', h('input', { type: 'text', placeholder: 'www.example.org' })),
-      this.field('fpMessage', 'Message (optional)', h('textarea', { rows: 3 }), 'For example: "We do recover." Press Enter for a new line.'),
+      this.field('fpMessage', 'Message (optional)', richEditor({ align: 'center' }), 'For example: "We do recover." Select text, then use the buttons for bold, size, color and so on.'),
       this.field('fpCities', 'List the cities that have meetings', h('input', { type: 'checkbox' })),
       this.base ? this.field('keepFront', 'Keep the front page from my file instead', h('input', { type: 'checkbox' }), 'A picture you add above is still put at the top of it.') : null
     ]);
@@ -440,7 +575,7 @@
       this.field('csPhones', 'Blank lines for writing phone numbers', h('input', { type: 'checkbox' })),
       this.field('csPhoneLines', 'How many lines', h('input', { type: 'number', min: 1, max: 60 })),
       this.field('csNotesTitle', 'Heading for your own text (optional)', h('input', { type: 'text', placeholder: 'NOTES' })),
-      this.field('csNotes', 'Your own text (optional)', h('textarea', { rows: 4 }), 'Plain text. Press Enter for a new line.'),
+      this.field('csNotes', 'Your own text (optional)', richEditor(), 'Type your text. Select words, then use the buttons for bold, size, color, alignment and lists.'),
       h('details', { class: 'lh-adv' }, [
         h('summary', { text: 'Advanced: paste HTML from another list' }),
         this.field('csHtml', 'HTML to add at the end', h('textarea', { rows: 6, spellcheck: false }),
