@@ -375,6 +375,11 @@ class Loaf_Public
         if (! wp_mkdir_p($dir)) {
             return new WP_Error('loaf_pdf', 'Could not create the uploads/loaf folder.', array('status' => 500));
         }
+        // Download name chosen by the browser ("<service body>-YYYY-MM-DD-HHMM.pdf").
+        $download_name = sanitize_file_name((string) $req->get_param('name'));
+        if ('' === $download_name || '.pdf' !== strtolower(substr($download_name, -4))) {
+            $download_name = 'meetinglist_' . $id . '.pdf';
+        }
         $old = get_option('loaf_pdf_' . $id);
         $name = 'meetinglist-' . $id . '-' . wp_generate_password(8, false, false) . '.pdf';
         $path = $dir . '/' . $name;
@@ -387,7 +392,7 @@ class Loaf_Public
         $info = array(
             'path' => $path,
             'url' => trailingslashit($up['baseurl']) . 'loaf/' . $name,
-            'name' => 'meetinglist_' . $id . '.pdf',
+            'name' => $download_name,
             'time' => time(),
             'size' => strlen($body),
             'user' => get_current_user_id(),
