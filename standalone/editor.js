@@ -145,6 +145,7 @@
         input.addEventListener('input', function () { set(k === 'root_server' ? input.value.trim().replace(/\/+$/, '') : input.value); });
       }
       if (input) wrap.appendChild(input);
+      if (f.type === 'google_font' && input && window.LoafGoogleFonts) LoafGoogleFonts.attach(input);
       if (k === 'root_server' && window.LoafAggregator) wrap.appendChild(serverFinder(input));
     }
     if (f.help) wrap.appendChild(h('p', { class: 'ed-help' }, f.help));

@@ -36,9 +36,39 @@
   var MONO = ['courier', 'courier new', 'monospace', 'consolas', 'lucida console', 'dejavusansmono', 'dejavu sans mono', 'ccourier', 'freemono', 'liberation mono'];
   var WINANSI_EXTRA = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
 
-  function cssFamily(key) {
+  function cssFamily(key, gfont) {
     if (CORE[key]) return CORE[key].css;
+    if (key === 'gfont' && gfont) return '"loaf-gfont", "loaf-' + gfont.fallback + '"';
     return '"loaf-' + key + '"';
+  }
+
+  /* ---- Google fonts (static TTF files from Fontsource, a Google Fonts mirror) ---- */
+  var FONTSOURCE_API = 'https://api.fontsource.org/v1/fonts/';
+  function parseRanges(str) {
+    return String(str || '').split(',').map(function (r) {
+      var m = /U\+([0-9A-F?]+)(?:-([0-9A-F]+))?/i.exec(r.trim());
+      if (!m) return null;
+      if (m[1].indexOf('?') !== -1) return [parseInt(m[1].replace(/\?/g, '0'), 16), parseInt(m[1].replace(/\?/g, 'F'), 16)];
+      var a = parseInt(m[1], 16);
+      return [a, m[2] ? parseInt(m[2], 16) : a];
+    }).filter(Boolean);
+  }
+  function covers(ranges, str) {
+    for (var i = 0; i < str.length; i++) {
+      var c = str.codePointAt(i);
+      if (c > 0xffff) i++;
+      if (c <= 32) continue;
+      var ok = false;
+      for (var j = 0; j < ranges.length; j++) if (c >= ranges[j][0] && c <= ranges[j][1]) { ok = true; break; }
+      if (!ok) return false;
+    }
+    return true;
+  }
+  function nearestWeight(weights, want, min) {
+    var list = (weights || []).map(Number).filter(function (w) { return !min || w >= min; });
+    if (!list.length) list = (weights || []).map(Number);
+    list.sort(function (a, b) { return Math.abs(a - want) - Math.abs(b - want) || b - a; });
+    return list[0];
   }
   function keyFromComputed(fam) {
     var m = /loaf-([a-z]+)/.exec(fam);
@@ -146,6 +176,7 @@
   }
 
   Renderer.prototype.baseKey = function () {
+    if (this.gfont) return 'gfont';
     var b = String(this.o.base_font || 'dejavusanscondensed').toLowerCase();
     if (FONT_FILES[b] || CORE[b]) return b;
     if (b === 'arial' || b === 'helvetica') return 'chelvetica';
@@ -159,6 +190,7 @@
     var names = String(familyList).split(',').map(function (s) { return s.trim().replace(/^['"]|['"]$/g, '').toLowerCase(); });
     for (var i = 0; i < names.length; i++) {
       var n = names[i];
+      if (this.gfont && n === this.gfont.family.toLowerCase()) return 'gfont';
       if (FONT_FILES[n]) return core ? ({ dejavusanscondensed: 'chelvetica', dejavuserifcondensed: 'ctimes', dejavusansmono: 'ccourier' })[n] : n;
       if (CORE[n]) return core ? n : CORE[n].fallback;
       if (SANS.indexOf(n) !== -1) return core ? 'chelvetica' : 'dejavusanscondensed';
@@ -188,12 +220,13 @@
         css += "@font-face{font-family:'loaf-" + k + "';src:url('" + self.fontsUrl + f[v[0]] + "') format('truetype');font-weight:" + v[1] + ';font-style:' + v[2] + ';}\n';
       });
     });
+    if (this.gfont) css += this.gfontCss();
     var sec = function (name, fs, lh) {
       return '.sec-' + name + '{font-size:' + fs + 'pt;line-height:' + lh + ';}\n' +
         '.sec-' + name + ' td,.sec-' + name + ' th{font-size:' + fs + 'pt;line-height:' + lh + ';}\n';
     };
     css += 'html,body{margin:0;padding:0;background:#fff;}\n' +
-      'body{font-family:' + cssFamily(this.baseKey()) + ';color:#000;font-size:7pt;-webkit-font-smoothing:none;text-rendering:geometricPrecision;font-kerning:none;font-variant-ligatures:none;}\n' +
+      'body{font-family:' + cssFamily(this.baseKey(), this.gfont) + ';color:#000;font-size:7pt;-webkit-font-smoothing:none;text-rendering:geometricPrecision;font-kerning:none;font-variant-ligatures:none;}\n' +
       '*{font-kerning:none;font-variant-ligatures:none;}\n' +
       '.loaf-page{position:relative;overflow:hidden;background:#fff;margin:0 0 20px 0;}\n' +
       '.loaf-col{position:absolute;display:flow-root;}\n' +
@@ -280,9 +313,9 @@
       for (var i = el.attributes.length - 1; i >= 0; i--) {
         if (/^on/i.test(el.attributes[i].name)) el.removeAttribute(el.attributes[i].name);
       }
-      if (el.style && el.style.fontFamily) el.style.fontFamily = cssFamily(self.mapFamily(el.style.fontFamily));
+      if (el.style && el.style.fontFamily) el.style.fontFamily = cssFamily(self.mapFamily(el.style.fontFamily), self.gfont);
       if (el.tagName === 'FONT') {
-        if (el.getAttribute('face')) { el.style.fontFamily = cssFamily(self.mapFamily(el.getAttribute('face'))); el.removeAttribute('face'); }
+        if (el.getAttribute('face')) { el.style.fontFamily = cssFamily(self.mapFamily(el.getAttribute('face')), self.gfont); el.removeAttribute('face'); }
         if (el.getAttribute('color')) el.style.color = el.getAttribute('color');
       }
     });
@@ -753,6 +786,14 @@
         key = fam + '|' + styleName(cs);
         seen.set(el, key);
       }
+      if (key.split('|')[0] === 'gfont') {
+        var sn0 = key.split('|')[1];
+        (n.nodeValue.match(/\S+/g) || []).forEach(function (w) {
+          var sub = self.gfontSubsetFor(w);
+          faces[sub ? 'gfont:' + sub.name + '|' + sn0 : self.gfont.fallback + '|' + sn0] = 1;
+        });
+        continue;
+      }
       faces[key] = 1;
       if (CORE[key.split('|')[0]] && !isWinAnsi(n.nodeValue)) {
         needFallback = true;
@@ -760,7 +801,7 @@
       }
     }
     // List bullets are drawn with the base font.
-    if (this.doc.querySelector('li')) faces[(core ? CORE[self.baseKey()].fallback : self.baseKey()) + '|normal'] = 1;
+    if (this.doc.querySelector('li')) faces[self.markerFontKey() + '|normal'] = 1;
     return Object.keys(faces);
   };
   function styleName(cs) {
@@ -779,7 +820,7 @@
   Renderer.prototype.loadFontFile = function (file) {
     var self = this;
     if (!this.fontData[file]) {
-      this.fontData[file] = fetch(this.fontsUrl + file).then(function (r) {
+      this.fontData[file] = fetch(/^https?:\/\//.test(file) ? file : this.fontsUrl + file).then(function (r) {
         if (!r.ok) throw new Error('Font file could not be loaded: ' + file);
         return r.arrayBuffer();
       }).then(arrayBufferToBase64);
@@ -793,6 +834,16 @@
     return Promise.all(faces.map(function (f) {
       var parts = f.split('|'), key = parts[0], style = parts[1];
       if (CORE[key]) { self.pdfFonts[f] = { name: CORE[key].pdf, style: style }; return null; }
+      if (key.indexOf('gfont:') === 0) {
+        var sub = self.gfont.subsets.filter(function (x) { return 'gfont:' + x.name === key; })[0];
+        var url = sub.files[style];
+        return self.loadFontFile(url).then(function (b64) {
+          var vfs = 'gfont-' + sub.name + '-' + style + '.ttf';
+          pdf.addFileToVFS(vfs, b64);
+          pdf.addFont(vfs, 'loaf-gfont-' + sub.name, style, undefined, 'Identity-H');
+          self.pdfFonts[f] = { name: 'loaf-gfont-' + sub.name, style: style };
+        });
+      }
       var file = FONT_FILES[key][style];
       return self.loadFontFile(file).then(function (b64) {
         pdf.addFileToVFS(file, b64);
@@ -1008,6 +1059,10 @@
     var fontFor = function (st, text) {
       var key = keyFromComputed(st.fontFamily);
       var sn = styleName(st);
+      if (key === 'gfont') {
+        var sub = self.gfontSubsetFor(text);
+        key = sub ? 'gfont:' + sub.name : self.gfont.fallback;
+      }
       if (CORE[key] && !isWinAnsi(text)) key = CORE[key].fallback;
       return self.pdfFonts[key + '|' + sn] || self.pdfFonts[key + '|normal'] || null;
     };
@@ -1104,8 +1159,7 @@
       var lr = li.getBoundingClientRect();
       if (!rect) return;
       if (!visible(rect)) return;
-      var key = self.baseKey();
-      var font = self.pdfFonts[(CORE[key] ? CORE[key].fallback : key) + '|normal'];
+      var font = self.pdfFonts[self.markerFontKey() + '|normal'];
       if (!font) return;
       var fsPx = parseFloat(st.fontSize);
       pdf.setFont(font.name, 'normal');
@@ -1132,6 +1186,11 @@
    * @returns Promise<{pdf, blob, pages, warnings}>
    */
   Renderer.prototype.render = function (items) {
+    var self = this;
+    return this.prepareGoogleFont(items).then(function () { return self.renderItems(items); });
+  };
+
+  Renderer.prototype.renderItems = function (items) {
     var self = this;
     this.g = geometry(this.o);
     this.createFrame();
@@ -1205,7 +1264,103 @@
         loads.push(doc.fonts.load(p[0] + ' ' + p[1] + ' 12px "loaf-' + k + '"', 'Aé'));
       });
     });
+    if (this.gfont) {
+      var sample = this.gfont.sample;
+      ['normal normal', 'normal bold', 'italic normal', 'italic bold'].forEach(function (v) {
+        loads.push(doc.fonts.load(v + ' 12px "loaf-gfont"', sample));
+      });
+    }
     return Promise.all(loads).catch(function () {}).then(function () { return doc.fonts.ready; });
+  };
+
+  /** Font key for list bullets and numbers. */
+  Renderer.prototype.markerFontKey = function () {
+    var key = this.baseKey();
+    if (key === 'gfont') return this.gfont.fallback;
+    return CORE[key] ? CORE[key].fallback : key;
+  };
+
+  /** The loaded subset of the Google font that has every character of str, or null. */
+  Renderer.prototype.gfontSubsetFor = function (str) {
+    var subs = this.gfont ? this.gfont.subsets : [];
+    for (var i = 0; i < subs.length; i++) if (covers(subs[i].ranges, str)) return subs[i];
+    return null;
+  };
+
+  Renderer.prototype.gfontCss = function () {
+    var g = this.gfont, css = '';
+    g.subsets.forEach(function (sub) {
+      [['normal', 'normal', 'normal'], ['bold', 'bold', 'normal'], ['italic', 'normal', 'italic'], ['bolditalic', 'bold', 'italic']].forEach(function (v) {
+        css += "@font-face{font-family:'loaf-gfont';src:url('" + sub.files[v[0]] + "') format('truetype');font-weight:" + v[1] +
+          ';font-style:' + v[2] + ';unicode-range:' + sub.rangeText + ';}\n';
+      });
+    });
+    return css;
+  };
+
+  /**
+   * Look up the Google font named in google_font_family (a Bread setting) and
+   * pick its static TTF files: regular 400 and bold 700 (or the nearest
+   * weights), italic where the font has it, and only the character subsets
+   * the meeting list needs. Characters the font lacks are drawn with DejaVu.
+   */
+  Renderer.prototype.prepareGoogleFont = function (items) {
+    var self = this;
+    var fam = String(this.o.google_font_family || '').trim();
+    this.gfont = null;
+    if (!fam) return Promise.resolve();
+    var id = fam.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    var text = items.map(function (it) { return [it.html, it.header, it.cont].join(' '); }).join(' ')
+      .replace(/<[^>]*>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ');
+    var chars = {};
+    for (var i = 0; i < text.length; i++) { var c = text.codePointAt(i); if (c > 0xffff) i++; if (c > 32) chars[c] = 1; }
+    var codes = Object.keys(chars).map(Number);
+    this.progress('Loading the ' + fam + ' font…');
+    return fetch(FONTSOURCE_API + encodeURIComponent(id)).then(function (r) {
+      if (r.status === 404) throw new Error('there is no Google font with that name');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (meta) {
+      var w400 = nearestWeight(meta.weights, 400), w700 = nearestWeight(meta.weights, 700, 600);
+      var hasItalic = (meta.styles || []).indexOf('italic') !== -1;
+      var ranges = meta.unicodeRange || {};
+      var names = (meta.subsets || []).slice();
+      var def = meta.defSubset || 'latin';
+      names.sort(function (a, b) { return (b === def) - (a === def) || (b === 'latin-ext') - (a === 'latin-ext'); });
+      var subsets = [];
+      names.forEach(function (name) {
+        var rg = parseRanges(ranges[name]);
+        if (!rg.length && name !== def) return;
+        var needed = name === def || codes.some(function (c) { return rg.some(function (x) { return c >= x[0] && c <= x[1]; }); });
+        if (!needed) return;
+        var url = function (w, style) {
+          var v = meta.variants && meta.variants[String(w)];
+          var st = v && (v[style] || v.normal);
+          var u = st && st[name] && st[name].url;
+          return u && u.ttf;
+        };
+        var files = {
+          normal: url(w400, 'normal'),
+          bold: url(w700, 'normal'),
+          italic: hasItalic ? url(w400, 'italic') : url(w400, 'normal'),
+          bolditalic: hasItalic ? url(w700, 'italic') : url(w700, 'normal')
+        };
+        if (!files.normal) return;
+        Object.keys(files).forEach(function (k) { if (!files[k]) files[k] = files.normal; });
+        subsets.push({ name: name, ranges: rg.length ? rg : [[0, 0x24f]], rangeText: ranges[name] || 'U+0000-024F', files: files });
+      });
+      if (!subsets.length) throw new Error('no font files were found');
+      var cat = meta.category;
+      self.gfont = {
+        family: meta.family || fam,
+        fallback: cat === 'serif' ? 'dejavuserifcondensed' : cat === 'monospace' ? 'dejavusansmono' : 'dejavusanscondensed',
+        subsets: subsets,
+        sample: String.fromCodePoint.apply(String, codes.slice(0, 2000)) || 'Aé'
+      };
+    }).catch(function (e) {
+      self.gfont = null;
+      self.warnings.push('The Google font "' + fam + '" could not be used (' + e.message + '), so the standard font was used instead.');
+    });
   };
 
   root.LoafRender = {

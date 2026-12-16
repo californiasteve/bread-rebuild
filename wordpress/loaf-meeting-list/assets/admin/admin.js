@@ -76,6 +76,10 @@ jQuery(function ($) {
     });
   }
 
+  if (window.LoafGoogleFonts) {
+    $('.loaf-gfont').each(function () { LoafGoogleFonts.attach(this, $(this).siblings('.loaf-gfont-status')[0]); });
+  }
+
   // Service body chooser
   $('.loaf-load-sb').on('click', function () {
     var input = $('#loaf_service_bodies');
