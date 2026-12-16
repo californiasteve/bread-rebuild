@@ -1,0 +1,15 @@
+.loaf-viewer{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1d2327;max-width:1100px;margin:0 auto;padding:16px;box-sizing:border-box}
+.loaf-status{display:flex;align-items:center;gap:10px;font-size:16px;padding:12px 0}
+.loaf-status.loaf-error,.loaf-error{color:#b32d2e}
+.loaf-spinner{width:18px;height:18px;border:3px solid #c3c4c7;border-top-color:#2271b1;border-radius:50%;animation:loafspin .8s linear infinite;flex:none}
+@keyframes loafspin{to{transform:rotate(360deg)}}
+.loaf-actions{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 14px}
+.loaf-actions[hidden],.loaf-frame[hidden]{display:none}
+.loaf-btn{display:inline-block;padding:10px 18px;border-radius:4px;border:1px solid #2271b1;background:#fff;color:#2271b1;font-size:15px;text-decoration:none;cursor:pointer;line-height:1.2}
+.loaf-btn:hover{background:#f0f6fc}
+.loaf-btn-primary{background:#2271b1;color:#fff}
+.loaf-btn-primary:hover{background:#135e96;color:#fff}
+.loaf-btn[disabled]{opacity:.6;cursor:default}
+.loaf-notes{font-size:13px;color:#50575e}
+.loaf-frame iframe{width:100%;height:80vh;border:1px solid #c3c4c7;border-radius:4px;background:#f6f7f7}
+.loaf-viewer h1{font-size:22px;margin:0 0 4px}

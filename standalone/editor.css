@@ -1,0 +1,26 @@
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1d2327;background:#f6f7f7}
+.ed-bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#fff;border-bottom:1px solid #dcdcde}
+.ed-bar strong{margin-right:12px}
+.ed-btn{display:inline-block;padding:7px 12px;border:1px solid #2271b1;border-radius:4px;background:#fff;color:#2271b1;font-size:14px;cursor:pointer}
+.ed-btn:hover{background:#f0f6fc}
+.ed-primary{background:#2271b1;color:#fff}
+.ed-primary:hover{background:#135e96}
+.ed-muted{color:#646970;font-size:13px}
+.ed-main{display:grid;grid-template-columns:minmax(380px,1fr) minmax(380px,1.1fr);gap:16px;padding:16px}
+@media (max-width:900px){.ed-main{grid-template-columns:1fr}}
+.ed-form,.ed-side{background:#fff;border:1px solid #dcdcde;border-radius:6px;padding:12px 16px;min-width:0}
+.ed-tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid #dcdcde;margin:8px 0 12px}
+.ed-tabs button{border:1px solid #dcdcde;border-bottom:0;background:#f6f7f7;padding:6px 10px;border-radius:4px 4px 0 0;cursor:pointer;font-size:13px}
+.ed-tabs button.on{background:#fff;font-weight:600}
+.ed-field{margin:0 0 14px}
+.ed-field > label{display:block;font-weight:600;font-size:13px;margin-bottom:4px}
+.ed-field input[type=text],.ed-field input[type=url],.ed-field select{width:100%;max-width:520px;padding:6px;box-sizing:border-box}
+.ed-field input[type=number]{width:110px;padding:6px}
+.ed-field textarea{width:100%;min-height:180px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;box-sizing:border-box}
+.ed-field .ed-help{font-size:12px;color:#646970;margin:4px 0 0}
+.ed-check{display:flex;gap:8px;align-items:center;font-weight:400 !important}
+.ed-sb{max-height:240px;overflow:auto;border:1px solid #dcdcde;padding:6px;margin-top:6px}
+.ed-sb label{display:block;font-weight:400}
+.ed-code{width:100%;min-height:90px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;box-sizing:border-box}
+.ed-side h2{font-size:17px;margin:8px 0}
+.ed-side ol li{margin-bottom:8px}

@@ -1,0 +1,91 @@
+{
+  "tabs": [
+    {"id": "server", "label": "BMLT server", "fields": [
+      {"key": "root_server", "type": "url", "label": "BMLT root server URL", "help": "For example https://bmlt.example.org/main_server"},
+      {"key": "service_bodies", "type": "service_bodies", "label": "Service bodies", "help": "Pick one or more service bodies, or type their ids separated by commas."},
+      {"key": "recurse_service_bodies", "type": "checkbox", "label": "Include sub-service bodies (recursive)"},
+      {"key": "custom_query", "type": "text", "label": "Custom query", "help": "Optional. Everything after ?switcher=GetSearchResults, e.g. &services[]=1&services[]=3. Replaces the service body selection."},
+      {"key": "used_format_1", "type": "text", "label": "Only meetings with this format id", "help": "Optional format id; leave empty for all meetings."},
+      {"key": "extra_meetings", "type": "ids", "label": "Extra meetings (ids)", "help": "Optional meeting ids from other service bodies to add, separated by commas."},
+      {"key": "weekday_language", "type": "select", "label": "Language", "options": "languages"},
+      {"key": "weekday_start", "type": "select", "label": "Week starts on", "options": {"1": "Sunday", "2": "Monday", "3": "Tuesday", "4": "Wednesday", "5": "Thursday", "6": "Friday", "7": "Saturday"}}
+    ]},
+    {"id": "layout", "label": "Page layout", "fields": [
+      {"key": "page_size", "type": "select", "label": "Paper size", "options": {"letter": "Letter (8.5 x 11 in)", "legal": "Legal (8.5 x 14 in)", "ledger": "Ledger / Tabloid (11 x 17 in)", "A4": "A4", "A5": "A5", "5inch": "5 x 8 in booklet"}},
+      {"key": "page_fold", "type": "select", "label": "Layout", "options": {"quad": "Quad-fold (4 columns)", "tri": "Tri-fold (3 columns)", "half": "Half-fold booklet", "full": "Full page", "flyer": "Flyer (3 per sheet)", "pocket": "Pocket (2 per sheet)"}},
+      {"key": "page_orientation", "type": "select", "label": "Orientation", "options": {"L": "Landscape", "P": "Portrait"}},
+      {"key": "booklet_columns", "type": "number", "label": "Columns on meeting pages (booklet and full page)", "min": 1, "max": 4, "step": 1},
+      {"key": "booklet_pages", "type": "checkbox", "label": "Full page: pad to a multiple of 4 pages with the last page at the back"},
+      {"key": "margin_top", "type": "number", "label": "Top margin (mm)", "step": 0.5},
+      {"key": "margin_bottom", "type": "number", "label": "Bottom margin (mm)", "step": 0.5},
+      {"key": "margin_left", "type": "number", "label": "Left margin (mm)", "step": 0.5},
+      {"key": "margin_right", "type": "number", "label": "Right margin (mm)", "step": 0.5},
+      {"key": "column_gap", "type": "number", "label": "Gap between columns (mm)", "step": 0.5},
+      {"key": "column_line", "type": "checkbox", "label": "Draw lines between columns"},
+      {"key": "col_color", "type": "color", "label": "Column line color"},
+      {"key": "base_font", "type": "select", "label": "Font", "options": {"dejavusanscondensed": "DejaVu Sans Condensed", "dejavuserifcondensed": "DejaVu Serif Condensed", "dejavusansmono": "DejaVu Sans Mono", "chelvetica": "Helvetica (smaller files, Latin only)", "ctimes": "Times (smaller files, Latin only)", "ccourier": "Courier (smaller files, Latin only)"}},
+      {"key": "watermark", "type": "url", "label": "Watermark image URL", "help": "Optional, printed faintly on every page."},
+      {"key": "include_protection", "type": "checkbox", "label": "Protect the PDF from editing (printing and copying stay allowed)"}
+    ]},
+    {"id": "front", "label": "Front page", "fields": [
+      {"key": "front_page_content", "type": "html", "label": "Front page content", "help": "Shortcodes: [service_body_1] [service_body_1_name] [service_body_1_helpline] [month_lower] [month_upper] [month_lower_es] [year] [date] [meeting_count] [format_codes_used_basic] [format_codes_used_detailed] [format_codes_all_basic] [additional_meetinglist] [page_break] [new_column] [QRCode code=\"https://…\" size=\"1\"] [querystring_custom_1]"},
+      {"key": "front_page_font_size", "type": "number", "label": "Font size (pt)", "step": 0.1},
+      {"key": "front_page_line_height", "type": "number", "label": "Line height", "step": 0.05}
+    ]},
+    {"id": "meetings", "label": "Meetings", "fields": [
+      {"key": "meeting_template_content", "type": "html", "label": "Meeting template", "help": "Field names are replaced for each meeting: time, day, day_abbr, group, location, info, street, city, state, zip, county, formats, format_names, comments, wheelchair, area_name, duration_h, duration_m, virtual_meeting_link, virtual_meeting_additional_info, phone_meeting_number, email_contact, and any BMLT field name.", "templates": true},
+      {"key": "content_font_size", "type": "number", "label": "Font size (pt)", "step": 0.1},
+      {"key": "content_line_height", "type": "number", "label": "Line height", "step": 0.05},
+      {"key": "meeting_sort", "type": "select", "label": "Group meetings by", "options": {"day": "Weekday", "city": "City", "county": "County", "state": "State then city", "borough": "Borough", "borough_county": "Borough or county", "neighborhood_city": "Neighborhood or city", "group": "Group name", "weekday_area": "Weekday then service body", "weekday_city": "Weekday then city", "weekday_county": "Weekday then county", "user_defined": "Custom grouping"}},
+      {"key": "main_grouping", "type": "text", "label": "Custom grouping: main field", "help": "Used with Custom grouping, e.g. day or location_municipality."},
+      {"key": "subgrouping", "type": "text", "label": "Custom grouping: sub field"},
+      {"key": "sub_header_shown", "type": "select", "label": "Sub-headings", "options": {"none": "Hidden", "display": "Shown", "combined": "Combined with heading"}},
+      {"key": "suppress_heading", "type": "checkbox", "label": "Hide headings"},
+      {"key": "cont_header_shown", "type": "checkbox", "label": "Repeat the heading with (cont) at the top of a new column"},
+      {"key": "header_font_size", "type": "number", "label": "Heading font size (pt)", "step": 0.1},
+      {"key": "header_text_color", "type": "color", "label": "Heading text color"},
+      {"key": "header_background_color", "type": "color", "label": "Heading background color"},
+      {"key": "header_uppercase", "type": "checkbox", "label": "Headings in capitals"},
+      {"key": "header_bold", "type": "checkbox", "label": "Headings in bold"},
+      {"key": "time_clock", "type": "select", "label": "Clock", "options": {"12": "12 hour (7:00 PM)", "24": "24 hour (19:00)", "24fr": "24 hour French (19h00)"}},
+      {"key": "time_option", "type": "select", "label": "Time shown", "options": {"1": "Start time", "2": "Start and end time", "3": "Start and end, short (7 - 8 PM)"}},
+      {"key": "remove_space", "type": "checkbox", "label": "No space before AM/PM"},
+      {"key": "wheelchair_size", "type": "text", "label": "Wheelchair icon size", "help": "For example 20px"},
+      {"key": "borough_suffix", "type": "text", "label": "Borough suffix"},
+      {"key": "county_suffix", "type": "text", "label": "County suffix"},
+      {"key": "neighborhood_suffix", "type": "text", "label": "Neighborhood suffix"},
+      {"key": "city_suffix", "type": "text", "label": "City suffix"}
+    ]},
+    {"id": "custom", "label": "Custom section", "fields": [
+      {"key": "custom_section_content", "type": "html", "label": "Custom section content", "help": "Printed after the meetings. Same shortcodes as the front page."},
+      {"key": "custom_section_font_size", "type": "number", "label": "Font size (pt)", "step": 0.1},
+      {"key": "custom_section_line_height", "type": "number", "label": "Line height", "step": 0.05}
+    ]},
+    {"id": "headers", "label": "Headers and footers", "fields": [
+      {"key": "pageheader_content", "type": "html", "label": "Page header", "help": "Optional text at the top of each meeting page."},
+      {"key": "pageheader_fontsize", "type": "number", "label": "Page header font size (pt)", "step": 0.1},
+      {"key": "pageheader_textcolor", "type": "color", "label": "Page header text color"},
+      {"key": "pageheader_backgroundcolor", "type": "color", "label": "Page header background color"},
+      {"key": "margin_header", "type": "number", "label": "Page header distance from top (mm)", "step": 0.5},
+      {"key": "nonmeeting_footer", "type": "text", "label": "Footer on other pages (booklet and full page)", "help": "{PAGENO} is the page number."},
+      {"key": "meeting1_footer", "type": "text", "label": "Footer on meeting pages"},
+      {"key": "meeting2_footer", "type": "text", "label": "Footer on additional list pages"},
+      {"key": "pagenumbering_font_size", "type": "number", "label": "Footer font size (pt)", "step": 0.1},
+      {"key": "margin_footer", "type": "number", "label": "Footer distance from bottom (mm)", "step": 0.5}
+    ]},
+    {"id": "additional", "label": "Additional list", "fields": [
+      {"key": "include_additional_list", "type": "checkbox", "label": "Move matching meetings to a separate list", "help": "Place it with [additional_meetinglist] on the front page or custom section."},
+      {"key": "additional_list_format_key", "type": "text", "label": "Format code for the separate list", "help": "A format code such as ASM, or @Virtual@ for virtual meetings, or @F2F@ for in-person meetings."},
+      {"key": "additional_list_custom_query", "type": "text", "label": "Or: custom query for the separate list", "help": "Used when no format code is given."},
+      {"key": "additional_list_sort_order", "type": "select", "label": "Sort the separate list by", "options": {"same": "Same as main list", "name": "Group name", "weekday_tinyint,start_time": "Weekday and time"}},
+      {"key": "additional_list_language", "type": "select", "label": "Language of the separate list", "options": "languages_or_same"},
+      {"key": "additional_list_template_content", "type": "html", "label": "Template for the separate list", "help": "Leave empty to use the meeting template."}
+    ]}
+  ],
+  "templates": {
+    "Time | Meeting (two columns)": "<table style=\"width: 100%;\" cellspacing=\"0\" cellpadding=\"1\"><tbody><tr><td style=\"width: 5em; border-bottom: 1px solid #dddddd; vertical-align: top;\"><strong>time</strong><br />wheelchair</td><td style=\"border-bottom: 1px solid #dddddd; vertical-align: top;\"><strong>group</strong>, location, info, street, city, state, zip (formats) <em>comments</em><br />virtual_meeting_link<br />virtual_meeting_additional_info</td></tr></tbody></table>",
+    "Time Meeting (one column)": "<table style=\"width: 100%;\" cellspacing=\"0\" cellpadding=\"1\"><tbody><tr><td style=\"border-bottom: 1px solid #dddddd; vertical-align: top;\"><strong>time group</strong>, location, info, street, city, state, zip (formats) <em>comments</em><br />virtual_meeting_link</td></tr></tbody></table>",
+    "Day Time | Meeting (for city lists)": "<table style=\"width: 100%;\" cellspacing=\"0\" cellpadding=\"1\"><tbody><tr><td style=\"width: 5.5em; border-bottom: 1px solid #dddddd; vertical-align: top;\"><strong>day_abbr time</strong><br />wheelchair</td><td style=\"border-bottom: 1px solid #dddddd; vertical-align: top;\"><strong>group</strong>, location, street, city (formats) <em>comments</em></td></tr></tbody></table>",
+    "Booklet (stacked lines)": "<table style=\"width: 100%;\" cellspacing=\"0\" cellpadding=\"1\"><tbody><tr><td style=\"width: 5em; vertical-align: top;\"><strong>time</strong><br />wheelchair</td><td style=\"border-bottom: 6px solid #fff; vertical-align: top;\"><strong>group</strong><br />location, info<br />street, city, state, zip<br />(formats) <em>comments</em><br />virtual_meeting_link</td></tr></tbody></table>"
+  }
+}
