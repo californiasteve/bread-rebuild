@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting List</title>
+<link rel="stylesheet" href="engine/loaf-viewer.css">
+<script src="engine/vendor/jspdf.umd.min.js"></script>
+<script src="engine/vendor/qrcode.js"></script>
+<script src="engine/lang.js"></script>
+<script src="engine/loaf-options.js"></script>
+<script src="engine/loaf-content.js"></script>
+<script src="engine/loaf-render.js"></script>
+<script src="engine/loaf-engine.js"></script>
+<script src="engine/loaf-viewer.js"></script>
+<!--
+  Meeting list page.  Upload this folder to any static host (GitHub Pages,
+  Netlify, Cloudflare Pages, shared hosting) and link to it from Wix, Google
+  Sites or any other site.
+
+  Settings come from, in order:
+    1. ?config=<url of a .json file>     (a Bread or Loaf export)
+    2. the <script id="loaf-config"> block below, if it is filled in
+    3. config.json next to this page
+  Add &download=1 to start the download straight away.
+-->
+<script type="application/json" id="loaf-config"></script>
+</head>
+<body style="margin:0;background:#f6f7f7">
+<div class="loaf-viewer" style="padding-bottom:0"><h1 id="loaf-title">Meeting List</h1></div>
+<div id="loaf-viewer"></div>
+<script>
+(function () {
+  var q = LoafEngine.queryParams();
+  var inline = document.getElementById('loaf-config').textContent.trim();
+  function load() {
+    if (q.config) return fetch(q.config, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('Could not load ' + q.config); return r.text(); });
+    if (inline) return Promise.resolve(inline);
+    return fetch('config.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('config.json was not found next to this page.'); return r.text(); });
+  }
+  var mount = document.getElementById('loaf-viewer');
+  load().then(function (text) {
+    var config = LoafOptions.parseImport(text);
+    if (config.loaf_title) {
+      document.title = config.loaf_title;
+      document.getElementById('loaf-title').textContent = config.loaf_title;
+    }
+    var v = new LoafViewer(mount, {
+      config: config,
+      settingId: q.id || 1,
+      fontsUrl: 'engine/fonts/',
+      wheelchairUrl: 'engine/wheelchair.png',
+      autoDownload: q.download === '1',
+      query: q
+    });
+    return v.run();
+  }).catch(function (e) {
+    if (!mount.querySelector('.loaf-status')) {
+      mount.className = 'loaf-viewer';
+      mount.innerHTML = '<p class="loaf-error"></p>';
+      mount.firstChild.textContent = e.message;
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>test</title>
+<script src="../engine/vendor/jspdf.umd.min.js"></script>
+<script src="../engine/vendor/qrcode.js"></script>
+<script src="../engine/lang.js"></script>
+<script src="../engine/loaf-options.js"></script>
+<script src="../engine/loaf-content.js"></script>
+<script src="../engine/loaf-render.js"></script>
+<script src="../engine/loaf-engine.js"></script>
+<script src="mockdata.js"></script>
+</head><body>
+<script>
+window.runTest = async function (config, extra) {
+  const res = await LoafEngine.generate(Object.assign({
+    config, fontsUrl: '../engine/fonts/', wheelchairUrl: '../engine/wheelchair.png', fetcher: LoafMock.fetcher, query: {},
+    now: new Date('2026-12-16T12:00:00Z'), progress: m => console.log('progress', m)
+  }, extra || {}));
+  const buf = await res.blob.arrayBuffer();
+  let bin = ''; const b = new Uint8Array(buf);
+  for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return { b64: btoa(bin), pages: res.pages, sheets: res.sheets, warnings: res.warnings, ms: res.ms, count: res.meetingCount };
+};
+</script></body></html>

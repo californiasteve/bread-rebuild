@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting List Editor</title>
+<link rel="stylesheet" href="engine/loaf-viewer.css">
+<link rel="stylesheet" href="editor.css">
+<script src="engine/vendor/jspdf.umd.min.js"></script>
+<script src="engine/vendor/qrcode.js"></script>
+<script src="engine/lang.js"></script>
+<script src="engine/loaf-options.js"></script>
+<script src="engine/loaf-content.js"></script>
+<script src="engine/loaf-render.js"></script>
+<script src="engine/loaf-engine.js"></script>
+<script src="engine/loaf-viewer.js"></script>
+</head>
+<body>
+<header class="ed-bar">
+  <strong>Meeting List Editor</strong>
+  <label class="ed-btn">Import JSON<input type="file" id="ed-import" accept=".json,application/json" hidden></label>
+  <button type="button" class="ed-btn" id="ed-export">Export JSON</button>
+  <button type="button" class="ed-btn" id="ed-new">Start over</button>
+  <button type="button" class="ed-btn ed-primary" id="ed-preview">Preview PDF</button>
+  <button type="button" class="ed-btn" id="ed-publish">Publish / embed</button>
+  <span id="ed-saved" class="ed-muted"></span>
+</header>
+<main class="ed-main">
+  <section class="ed-form">
+    <p class="ed-muted">Changes are kept in this browser until you export them. The JSON file works with Bread, the Loaf WordPress plugin and this app.</p>
+    <p><label>Title shown on the meeting list page <input type="text" id="ed-title" placeholder="Meeting List"></label></p>
+    <nav class="ed-tabs" id="ed-tabs"></nav>
+    <div id="ed-fields"></div>
+  </section>
+  <section class="ed-side">
+    <div id="ed-out"></div>
+  </section>
+</main>
+<script src="editor.js"></script>
+</body>
+</html>

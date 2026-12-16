@@ -1,0 +1,4 @@
+dist/
+node_modules/
+standalone/config.local.json
+*.pdf
