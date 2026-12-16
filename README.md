@@ -13,7 +13,7 @@ A from-scratch rebuild of the [Bread](https://github.com/bmlt-enabled/bread) Wor
 | --- | --- |
 | `engine/` | The shared engine (source of truth): settings, BMLT access, content, layout and PDF writer, and the viewer page. |
 | `wordpress/loaf-meeting-list/` | The WordPress plugin. |
-| `standalone/` | The static app: `index.html` (meeting list page), `editor.html` (settings editor). |
+| `standalone/` | The static app: `index.html` (meeting list page), `setup.html` (step-by-step setup helper), `editor.html` (full settings editor). |
 | `test/` | Browser test harness with made-up BMLT data. |
 | `build.sh` | Copies `engine/` into the plugin and the app and builds `dist/*.zip`. |
 
@@ -47,9 +47,9 @@ Needs WordPress 6.0 or newer and PHP 7.4 or newer. The PDF is made in the visito
 
 ### Install the standalone app (Wix, Google Sites, GitHub Pages, any static host)
 
-The app is a few static files: `index.html` makes the meeting list, `editor.html` edits the settings, and `config.json` holds the settings.
+The app is a few static files: `index.html` makes the meeting list, `setup.html` and `editor.html` make the settings, and `config.json` holds the settings.
 
-1. **Make your settings.** Unzip `loaf-standalone.zip` and open `editor.html` in a browser. Click **Import JSON** to load an export from Bread or Loaf, or fill in the tabs (start with the BMLT server tab). Click **Preview PDF** to check it, then **Export JSON**.
+1. **Make your settings.** Unzip `loaf-standalone.zip`. If you don't write code, open `setup.html`: five short steps (find your area, pick the fold, type the cover text, choose the extra page, download `config.json`). For every setting, open `editor.html` instead. In the editor, click **Import JSON** to load an export from Bread or Loaf, or fill in the tabs (start with the BMLT server tab). Click **Preview PDF** to check it, then **Export JSON**.
 2. **Save the settings** as `config.json`, replacing the example file in the `standalone` folder.
 3. **Put it online.** Upload the whole `standalone` folder to any host that serves plain files, such as:
    * **GitHub Pages:** add the folder to a repository and turn on Pages under **Settings > Pages**.
@@ -74,6 +74,7 @@ Links and shortcodes:
 * `/?current-meeting-list=1` opens meeting list 1. `&download=1` downloads straight away, `&nocache=1` skips the published file, `&custom_query=…`, `&service_bodies=1,2` and `&querystring_custom_N=…` work as in Bread.
 * `/?export-meeting-list=1` downloads the settings JSON (blocked for password-protected lists, like Bread).
 * `[bread_button current_meeting_list="1" label="Meeting list"]`, `[loaf_button …]`, `[loaf_link current_meeting_list="1" download="1"]`.
+* `[loaf_setup_helper]` puts the step-by-step setup helper on any page, so people who don't write code can make a `config.json` for the standalone app (or an import file for Loaf and Bread).
 
 Download or generate: under **Link and PDF**, choose "build fresh every time" or "serve the published PDF file". An editor publishes a file by opening the link and clicking **Save as the published PDF**; it is stored in `wp-content/uploads/loaf/`. The Bread "cache time" (hours) decides when a published file is treated as out of date.
 

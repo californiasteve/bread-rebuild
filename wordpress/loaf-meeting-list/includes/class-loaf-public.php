@@ -20,6 +20,7 @@ class Loaf_Public
         add_shortcode('bread_button', array($this, 'shortcode_button'));
         add_shortcode('loaf_button', array($this, 'shortcode_button'));
         add_shortcode('loaf_link', array($this, 'shortcode_link'));
+        add_shortcode('loaf_setup_helper', array($this, 'shortcode_setup_helper'));
     }
 
     private static function requested_id(string $key): int
@@ -171,6 +172,25 @@ class Loaf_Public
             $url = add_query_arg('download', '1', $url);
         }
         return '<a class="' . esc_attr(trim('loaf_link ' . $atts['class'])) . '" href="' . esc_url($url) . '" target="_blank" rel="noopener">' . esc_html($atts['label']) . '</a>';
+    }
+
+    /**
+     * [loaf_setup_helper]: a step-by-step form that builds a meeting list
+     * settings file (config.json) for people who don't write code.
+     */
+    public function shortcode_setup_helper($atts): string
+    {
+        $base = LOAF_URL . 'assets/engine/';
+        $deps = array();
+        $files = array('vendor/jspdf.umd.min.js', 'vendor/qrcode.js', 'lang.js', 'loaf-options.js', 'loaf-content.js', 'loaf-render.js', 'loaf-engine.js', 'loaf-viewer.js', 'loaf-aggregator.js', 'loaf-helper.js');
+        foreach ($files as $f) {
+            $handle = 'loaf-h-' . sanitize_key(str_replace(array('/', '.js'), array('-', ''), $f));
+            wp_enqueue_script($handle, $base . $f, $deps, LOAF_VERSION, true);
+            $deps = array($handle);
+        }
+        wp_enqueue_style('loaf-viewer', $base . 'loaf-viewer.css', array(), LOAF_VERSION);
+        wp_enqueue_style('loaf-helper', $base . 'loaf-helper.css', array(), LOAF_VERSION);
+        return '<div class="loaf-helper" data-engine="' . esc_url($base) . '"></div>';
     }
 
     /* ------------------------------------------------------------------ */
