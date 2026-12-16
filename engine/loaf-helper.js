@@ -39,7 +39,7 @@
   var DEFAULTS = {
     template: '',
     title: '', server: '', bodies: [], recurse: true,
-    paper: 'tri', paperSize: '', fontSize: 9, sort: 'day', mainGroup: 'day', subGroup: '', clock: '12',
+    paper: 'tri', paperSize: '', fontSize: 9, sort: 'day', mainGroup: 'day', subGroup: '', lang: 'en', weekStart: '1', clock: '12',
     fpName: '', fpSubtitle: 'Meeting List', fpDate: true, fpHelpline: '', fpWebsite: '', fpMessage: '', fpCities: false,
     headColor: '#000000',
     csFormats: true, csPhones: true, csPhoneLines: 24, csNotesTitle: '', csNotes: '', csHtml: '',
@@ -137,6 +137,8 @@
       c.subgrouping = String(a.subGroup || '').trim();
     }
     c.time_clock = a.clock;
+    c.weekday_language = a.lang || 'en';
+    c.weekday_start = String(a.weekStart || '1');
     c.header_background_color = a.headColor;
     if (!(this.base && a.keepFront)) c.front_page_content = frontPage(a);
     if (!(this.base && a.keepCustom)) c.custom_section_content = customSection(a);
@@ -241,6 +243,10 @@
       this.field('subGroup', 'Subgrouping field (optional)', h('input', { type: 'text', placeholder: 'location_municipality' }), 'Groups the meetings again under each main heading.')
     ]);
     userBox.hidden = a.sort !== 'user_defined';
+    var langs = this.languages || { en: 'English' };
+    var langSel = h('select', {}, Object.keys(langs).map(function (k) { return h('option', { value: k, text: langs[k] }); }));
+    var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    var startSel = h('select', {}, DAYS.map(function (d, i) { return h('option', { value: String(i + 1), text: d }); }));
     sortSel.addEventListener('change', function () { userBox.hidden = sortSel.value !== 'user_defined'; });
     var clockSel = h('select', {}, [h('option', { value: '12', text: '7:00 PM' }), h('option', { value: '24', text: '19:00' })]);
     var sizeIn = h('input', { type: 'number', min: 6, max: 14, step: 0.5 });
@@ -262,6 +268,10 @@
         this.field('fontSize', 'Text size (points)', sizeIn, '9 fits most lists. Use 8 or 8.5 if the list runs long.')
       ]),
       userBox,
+      h('div', { class: 'lh-row' }, [
+        this.field('lang', 'Language for day names', langSel, 'Changes the weekday headings (SUNDAY, DOMINGO, DIMANCHE...) and the format code descriptions.'),
+        this.field('weekStart', 'Week starts on', startSel, 'The first day heading in the list.')
+      ]),
       this.field('headColor', 'Color of the heading bars', h('input', { type: 'color' }))
     ]);
 
@@ -369,6 +379,8 @@
     if (SORTS.some(function (x) { return x[0] === c.meeting_sort; })) a.sort = c.meeting_sort;
     if (c.main_grouping) a.mainGroup = c.main_grouping;
     a.subGroup = c.subgrouping || '';
+    if (c.weekday_language) a.lang = c.weekday_language;
+    if (c.weekday_start) a.weekStart = String(c.weekday_start);
     if (c.time_clock === '12' || c.time_clock === '24') a.clock = c.time_clock;
     if (/^#[0-9a-f]{6}$/i.test(c.header_background_color || '')) a.headColor = c.header_background_color;
     a.keepFront = !!c.front_page_content;
@@ -425,8 +437,10 @@
     Array.prototype.forEach.call(document.querySelectorAll('.loaf-helper:not([data-ready])'), function (el) {
       el.setAttribute('data-ready', '1');
       var engine = (el.getAttribute('data-engine') || 'engine/').replace(/\/?$/, '/');
-      fetch(engine + 'fields.json').then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (fields) {
-        Helper.prototype.fields = fields;
+      var get = function (f) { return fetch(engine + f).then(function (r) { return r.json(); }).catch(function () { return null; }); };
+      Promise.all([get('fields.json'), get('languages.json')]).then(function (res) {
+        Helper.prototype.fields = res[0] || {};
+        Helper.prototype.languages = res[1] || null;
         el.loafHelper = new Helper(el);
       });
     });
