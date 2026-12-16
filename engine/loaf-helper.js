@@ -18,6 +18,20 @@
     full: { label: 'Full page', note: 'Plain portrait pages, 2 columns. Good for reading on screen.', set: { page_size: 'letter', page_fold: 'full', page_orientation: 'P', booklet_columns: 2 } }
   };
 
+  // Same choices, in the same order, as Bread's "Group by".
+  var SORTS = [['day', 'Weekday'], ['city', 'City'], ['group', 'Group'], ['county', 'County'], ['borough', 'Borough'],
+    ['borough_county', 'Borough and county'], ['neighborhood_city', 'Neighborhood and city'], ['state', 'State and city'],
+    ['weekday_area', 'Weekday and area'], ['weekday_city', 'Weekday and city'], ['weekday_county', 'Weekday and county'],
+    ['user_defined', 'User defined (type the fields)']];
+
+  // "clock|time_option|remove_space": how meeting times print. End times come from each meeting's duration_time.
+  var TIMES = [
+    ['12|1|0', '8:00 PM (start time)'], ['24|1|0', '20:00 (start time)'],
+    ['12|2|1', '8:00PM-9:00PM (start - end)'], ['12|2|0', '8:00 PM - 9:00 PM (start - end)'],
+    ['24|2|1', '20:00-21:00 (start - end)'], ['24|2|0', '20:00 - 21:00 (start - end)'],
+    ['12|3|0', '8 - 9 PM (start - end, short)']
+  ];
+
   var SIZES = { letter: 'Letter (8.5 x 11 in)', legal: 'Legal (8.5 x 14 in)', ledger: 'Ledger / Tabloid (11 x 17 in)', A4: 'A4', A5: 'A5' };
 
   // Starting look when there is no file to start from (matches the standalone example).
@@ -33,9 +47,10 @@
   var DEFAULTS = {
     template: '',
     title: '', server: '', bodies: [], recurse: true,
-    paper: 'tri', paperSize: '', fontSize: 9, sort: 'day', clock: '12',
-    fpName: '', fpSubtitle: 'Meeting List', fpDate: true, fpHelpline: '', fpWebsite: '', fpMessage: '', fpCities: false,
+    paper: 'tri', paperSize: '', fontSize: 9, sort: 'day', mainGroup: 'day', subGroup: '', lang: 'en', weekStart: '1', clock: '12', times: '',
+    fpImage: '', fpImageWidth: '60', fpName: '', fpSubtitle: 'Meeting List', fpDate: true, fpHelpline: '', fpWebsite: '', fpMessage: '', fpCities: false,
     headColor: '#000000',
+    addOn: false, addTitle: 'VIRTUAL MEETINGS', addBy: 'format', addFormat: '@Virtual@', addQuery: '', addSort: 'same', addLang: '',
     csFormats: true, csPhones: true, csPhoneLines: 24, csNotesTitle: '', csNotes: '', csHtml: '',
     keepFront: false, keepCustom: false
   };
@@ -68,6 +83,7 @@
   function frontPage(a) {
     // [new_column] keeps the cover together in a column of its own on folded lists.
     var c = '<p style="text-align: center;">', out = (PAPER[a.paper] && /tri|quad/.test(PAPER[a.paper].set.page_fold) ? '<p>[new_column]</p>\n' : '') + c + '&nbsp;</p>\n';
+    if (a.fpImage) out += c + '<img src="' + esc(a.fpImage) + '" alt="" style="width: ' + (parseInt(a.fpImageWidth, 10) || 60) + '%; height: auto;" /></p>\n';
     out += c + '<span style="font-size: 18pt;"><strong>' + (a.fpName ? esc(a.fpName) : '[service_body_1]') + '</strong></span></p>\n';
     if (a.fpSubtitle) out += c + '<span style="font-size: 13pt;">' + esc(a.fpSubtitle) + '</span></p>\n';
     if (a.fpDate) out += c + '<span style="font-size: 12pt;">[month_lower] [year]</span></p>\n';
@@ -82,6 +98,8 @@
   /** Custom section (formats, phone list, notes) HTML from the plain answers. */
   function customSection(a) {
     var out = '', color = a.headColor || '#000000';
+    // Bread skips [additional_meetinglist] at the very start of a section, so its heading always comes first.
+    if (a.addOn) out += bar((a.addTitle || 'ADDITIONAL MEETINGS').toUpperCase(), color) + '<p>[additional_meetinglist]</p>\n';
     if (a.csFormats) out += bar('MEETING FORMATS', color) + '<p>[format_codes_used_basic]</p>\n';
     if (a.csPhones) {
       var n = Math.max(1, Math.min(60, parseInt(a.csPhoneLines, 10) || 24));
@@ -91,6 +109,41 @@
     if (a.csNotes) out += bar((a.csNotesTitle || 'NOTES').toUpperCase(), color) + '<p>' + lines(a.csNotes) + '</p>\n';
     if (a.csHtml) out += a.csHtml + '\n';
     return out;
+  }
+
+  /**
+   * Reads an uploaded picture into a data: URL for the settings file.
+   * PNG/JPEG under 400 KB are kept as they are; anything else (WebP, SVG, big
+   * pictures) is drawn onto a canvas at most 1200 px wide and saved as PNG,
+   * which every PDF viewer can show.
+   */
+  function prepareImage(file) {
+    var type = (file.type || '').toLowerCase(), name = (file.name || '').toLowerCase();
+    var ok = /^image\/(png|jpe?g|webp|svg\+xml)$/.test(type) || /\.(png|jpe?g|webp|svg)$/.test(name);
+    if (!ok) return Promise.reject(new Error('Please choose a PNG, JPG, WebP or SVG picture.'));
+    var read = function (f) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { rej(new Error('The picture could not be read.')); }; r.readAsDataURL(f); }); };
+    var isSvg = type === 'image/svg+xml' || /\.svg$/.test(name);
+    return read(file).then(function (url) {
+      if (isSvg && !/^data:image\/svg\+xml/.test(url)) url = 'data:image/svg+xml;base64,' + url.split(',')[1];
+      if (/^data:image\/(png|jpe?g)/.test(url) && file.size < 400 * 1024) return url;
+      return new Promise(function (res, rej) {
+        var img = new Image();
+        img.onload = function () {
+          var w = img.naturalWidth || 1200, hgt = img.naturalHeight || 600;
+          if (isSvg && w < 1200) { hgt = Math.round(hgt * 1200 / w); w = 1200; }
+          var scale = Math.min(1, 1200 / w);
+          var cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(w * scale)); cv.height = Math.max(1, Math.round(hgt * scale));
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          var png = cv.toDataURL('image/png');
+          var jpg = cv.toDataURL('image/jpeg', 0.9);
+          // Photos are much smaller as JPEG; keep PNG for logos with transparency or sharp edges.
+          res(png.length > 900 * 1024 && !isSvg ? jpg : png);
+        };
+        img.onerror = function () { rej(new Error('That picture could not be opened.')); };
+        img.src = url;
+      });
+    });
   }
 
   function Helper(mount) {
@@ -126,10 +179,30 @@
     if (SIZES[a.paperSize]) c.page_size = a.paperSize;
     c.content_font_size = Number(a.fontSize) || 9;
     c.meeting_sort = a.sort;
-    c.time_clock = a.clock;
+    if (a.sort === 'user_defined') {
+      c.main_grouping = String(a.mainGroup || 'day').trim();
+      c.subgrouping = String(a.subGroup || '').trim();
+    }
+    var tm = String(a.times || (a.clock === '24' ? '24|1|0' : '12|1|0')).split('|');
+    c.time_clock = tm[0]; c.time_option = Number(tm[1]) || 1; c.remove_space = tm[2] === '1';
+    c.weekday_language = a.lang || 'en';
+    c.weekday_start = String(a.weekStart || '1');
     c.header_background_color = a.headColor;
     if (!(this.base && a.keepFront)) c.front_page_content = frontPage(a);
     if (!(this.base && a.keepCustom)) c.custom_section_content = customSection(a);
+    c.include_additional_list = !!a.addOn;
+    if (a.addOn) {
+      c.additional_list_format_key = a.addBy === 'format' ? String(a.addFormat || '').trim() : '';
+      var q = String(a.addQuery || '').trim();
+      if (q && q.charAt(0) !== '&') q = '&' + q;
+      // Keep the separate list to the chosen areas unless the query names its own.
+      if (q && !/services(\[\]|%5B%5D)?=/i.test(q)) {
+        q += (c.service_bodies || []).map(function (id) { return '&services[]=' + encodeURIComponent(id); }).join('') + (c.recurse_service_bodies ? '&recursive=1' : '');
+      }
+      c.additional_list_custom_query = a.addBy === 'query' ? q : '';
+      c.additional_list_sort_order = a.addSort || 'same';
+      c.additional_list_language = a.addLang || '';
+    }
     return c;
   };
 
@@ -225,8 +298,19 @@
       rb.addEventListener('change', function () { if (rb.checked) { a.paper = k; self.save(); } });
       cards.appendChild(h('label', { class: 'lh-card lh-card-' + k }, [rb, h('span', { class: 'lh-pic' }, [h('i'), h('i'), h('i'), h('i')]), h('strong', { text: p.label }), h('small', { text: p.note })]));
     });
-    var sortSel = h('select', {}, [h('option', { value: 'day', text: 'By day of the week' }), h('option', { value: 'city', text: 'By city' })]);
-    var clockSel = h('select', {}, [h('option', { value: '12', text: '7:00 PM' }), h('option', { value: '24', text: '19:00' })]);
+    var sortSel = h('select', {}, SORTS.map(function (x) { return h('option', { value: x[0], text: x[1] }); }));
+    var userBox = h('div', { class: 'lh-row lh-user-sort' }, [
+      this.field('mainGroup', 'Main grouping field', h('input', { type: 'text', placeholder: 'day' }), 'A BMLT field name, for example day, location_municipality (city), location_sub_province (county), location_neighborhood or meeting_name.'),
+      this.field('subGroup', 'Subgrouping field (optional)', h('input', { type: 'text', placeholder: 'location_municipality' }), 'Groups the meetings again under each main heading.')
+    ]);
+    userBox.hidden = a.sort !== 'user_defined';
+    var langs = this.languages || { en: 'English' };
+    var langSel = h('select', {}, Object.keys(langs).map(function (k) { return h('option', { value: k, text: langs[k] }); }));
+    var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    var startSel = h('select', {}, DAYS.map(function (d, i) { return h('option', { value: String(i + 1), text: d }); }));
+    sortSel.addEventListener('change', function () { userBox.hidden = sortSel.value !== 'user_defined'; });
+    if (!a.times) a.times = a.clock === '24' ? '24|1|0' : '12|1|0';
+    var clockSel = h('select', {}, TIMES.map(function (x) { return h('option', { value: x[0], text: x[1] }); }));
     var sizeIn = h('input', { type: 'number', min: 6, max: 14, step: 0.5 });
     var tplSel = h('select', {});
     if (this.base && String(this.base.meeting_template_content || '').trim()) tplSel.appendChild(h('option', { value: '', text: 'Keep the layout from my file' }));
@@ -241,9 +325,14 @@
       })(), 'The sheet you print on. A booklet folds each sheet in half, so letter paper makes 5.5 x 8.5 in pages.'),
       this.field('template', 'How each meeting looks', tplSel, 'Time | Meeting puts the time on the left and the group, place and formats on the right.'),
       h('div', { class: 'lh-row' }, [
-        this.field('sort', 'List meetings', sortSel),
-        this.field('clock', 'Show times like', clockSel),
+        this.field('sort', 'Group meetings by', sortSel),
+        this.field('times', 'Show times like', clockSel, 'End times use each meeting\u2019s duration from the BMLT server.'),
         this.field('fontSize', 'Text size (points)', sizeIn, '9 fits most lists. Use 8 or 8.5 if the list runs long.')
+      ]),
+      userBox,
+      h('div', { class: 'lh-row' }, [
+        this.field('lang', 'Language for day names', langSel, 'Changes the weekday headings (SUNDAY, DOMINGO, DIMANCHE...) and the format code descriptions.'),
+        this.field('weekStart', 'Week starts on', startSel, 'The first day heading in the list.')
       ]),
       this.field('headColor', 'Color of the heading bars', h('input', { type: 'color' }))
     ]);
@@ -251,7 +340,28 @@
     // 3. Front page
     var fpName = h('input', { type: 'text', placeholder: 'Leave empty to use the name from the server' });
     fpName.setAttribute('data-key', 'fpName');
+    var imgIn = h('input', { type: 'file', accept: '.png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml' });
+    var imgPrev = h('img', { alt: '', class: 'lh-img-prev' });
+    var imgStatus = h('p', { class: 'lh-help' });
+    var imgRemove = h('button', { type: 'button', class: 'lh-btn lh-link', text: 'Remove picture' });
+    var showImg = function () { imgPrev.hidden = imgRemove.hidden = !a.fpImage; if (a.fpImage) imgPrev.src = a.fpImage; };
+    imgIn.addEventListener('change', function () {
+      var f = imgIn.files[0];
+      if (!f) return;
+      imgStatus.textContent = 'Reading ' + f.name + '…';
+      prepareImage(f).then(function (url) {
+        a.fpImage = url; self.save(); showImg();
+        imgStatus.textContent = 'Added ' + f.name + '. It is saved inside your settings file.';
+      }).catch(function (e) { imgStatus.textContent = e.message; });
+      imgIn.value = '';
+    });
+    imgRemove.addEventListener('click', function () { a.fpImage = ''; self.save(); showImg(); imgStatus.textContent = ''; });
+    var widthSel = h('select', {}, [['30', 'Small'], ['60', 'Medium'], ['90', 'Large'], ['100', 'Full width']].map(function (x) { return h('option', { value: x[0], text: x[1] }); }));
+    showImg();
     var step3 = this.step(3, 'Front page', 'Type what should be on the cover. No code needed.', [
+      h('div', { class: 'lh-field' }, [h('label', { text: 'Picture or logo at the top (optional)' }), imgIn, imgStatus, imgPrev, imgRemove,
+        h('p', { class: 'lh-help', text: 'PNG, JPG, WebP or SVG. Large pictures are made smaller so the file stays small.' })]),
+      this.field('fpImageWidth', 'Picture size', widthSel),
       this.field('fpName', 'Area name', fpName),
       this.field('fpSubtitle', 'Line under the name', h('input', { type: 'text' })),
       this.field('fpDate', 'Show the month and year', h('input', { type: 'checkbox' })),
@@ -263,7 +373,40 @@
     ]);
 
     // 4. Extra page
-    var step4 = this.step(4, 'Extra page', 'This goes after the meetings: format codes, a phone list and anything else.', [
+    var addFmt = h('input', { type: 'text', placeholder: '@Virtual@ or a format code such as SPK' });
+    var addList = h('datalist', { id: 'lh-formats-' + Math.random().toString(36).slice(2, 7) });
+    addFmt.setAttribute('list', addList.id);
+    var fillFormats = function () {
+      addList.innerHTML = '';
+      [['@Virtual@', 'Virtual meetings (online and hybrid)'], ['@F2F@', 'In-person meetings (including hybrid)']].forEach(function (x) { addList.appendChild(h('option', { value: x[0], text: x[1] })); });
+      var root = String(a.server || '').trim().replace(/\/+$/, '');
+      if (!root || !window.LoafContent) return;
+      LoafContent.jsonp(root + '/client_interface/jsonp/?switcher=GetFormats', 30000).then(function (list) {
+        (list || []).sort(function (x, y) { return String(x.key_string).localeCompare(String(y.key_string)); }).forEach(function (f) {
+          addList.appendChild(h('option', { value: f.key_string, text: f.key_string + ' - ' + f.name_string }));
+        });
+      }).catch(function () { /* the text box still works */ });
+    };
+    addFmt.addEventListener('focus', function () { if (addList.options.length < 3) fillFormats(); });
+    var bySel = h('select', {}, [h('option', { value: 'format', text: 'Meetings with a format' }), h('option', { value: 'query', text: 'A custom BMLT query' })]);
+    var addSortSel = h('select', {}, [['same', 'Same as main list'], ['name', 'Group name'], ['weekday_tinyint,start_time', 'Weekday and time']].map(function (x) { return h('option', { value: x[0], text: x[1] }); }));
+    var addLangs = this.languages || { en: 'English' };
+    var addLangSel = h('select', {}, [h('option', { value: '', text: 'Same as main list' })].concat(Object.keys(addLangs).map(function (k) { return h('option', { value: k, text: addLangs[k] }); })));
+    var fmtRow = this.field('addFormat', 'Format', addFmt, 'Pick from the list or type a format code. These meetings are listed here and stay in the main list too.');
+    fmtRow.appendChild(addList);
+    var qRow = this.field('addQuery', 'Custom query', h('input', { type: 'text', placeholder: '&formats=54' }),
+      'Added to the BMLT search. Formats are ID numbers, for example &formats=54 (pick a format above to see its code). Your areas from step 1 are added unless the query has its own services[]. The main list is not changed.');
+    var addBox = h('div', { class: 'lh-sub' }, [
+      this.field('addTitle', 'Heading', h('input', { type: 'text' })),
+      this.field('addBy', 'Which meetings', bySel), fmtRow, qRow,
+      h('div', { class: 'lh-row' }, [this.field('addSort', 'Order', addSortSel), this.field('addLang', 'Language', addLangSel)])
+    ]);
+    var syncAdd = function () { addBox.hidden = !a.addOn; fmtRow.hidden = a.addBy !== 'format'; qRow.hidden = a.addBy !== 'query'; };
+    var addOnRow = this.field('addOn', 'Add a separate list (for example virtual meetings)', h('input', { type: 'checkbox' }));
+    addOnRow.addEventListener('change', syncAdd); bySel.addEventListener('change', syncAdd);
+    syncAdd();
+    var step4 = this.step(4, 'Extra page', 'This goes after the meetings: a separate list, format codes, a phone list and anything else.', [
+      addOnRow, addBox,
       this.field('csFormats', 'Meeting format codes (O = Open, C = Closed, and so on)', h('input', { type: 'checkbox' })),
       this.field('csPhones', 'Blank lines for writing phone numbers', h('input', { type: 'checkbox' })),
       this.field('csPhoneLines', 'How many lines', h('input', { type: 'number', min: 1, max: 60 })),
@@ -349,8 +492,19 @@
     if (paper) a.paper = paper;
     a.paperSize = SIZES[c.page_size] ? c.page_size : '';
     if (c.content_font_size) a.fontSize = Number(c.content_font_size);
-    if (c.meeting_sort === 'day' || c.meeting_sort === 'city') a.sort = c.meeting_sort;
+    if (SORTS.some(function (x) { return x[0] === c.meeting_sort; })) a.sort = c.meeting_sort;
+    if (c.main_grouping) a.mainGroup = c.main_grouping;
+    a.subGroup = c.subgrouping || '';
+    a.addOn = !!Number(c.include_additional_list) || c.include_additional_list === true;
+    if (c.additional_list_format_key) { a.addBy = 'format'; a.addFormat = c.additional_list_format_key; }
+    else if (c.additional_list_custom_query) { a.addBy = 'query'; a.addQuery = c.additional_list_custom_query; }
+    if (c.additional_list_sort_order) a.addSort = c.additional_list_sort_order;
+    a.addLang = c.additional_list_language || '';
+    if (c.weekday_language) a.lang = c.weekday_language;
+    if (c.weekday_start) a.weekStart = String(c.weekday_start);
     if (c.time_clock === '12' || c.time_clock === '24') a.clock = c.time_clock;
+    var key = (c.time_clock === '24' ? '24' : '12') + '|' + (String(c.time_option || 1)) + '|' + (c.remove_space ? '1' : '0');
+    a.times = TIMES.some(function (x) { return x[0] === key; }) ? key : (key.slice(0, 5) + '0');
     if (/^#[0-9a-f]{6}$/i.test(c.header_background_color || '')) a.headColor = c.header_background_color;
     a.keepFront = !!c.front_page_content;
     a.keepCustom = !!c.custom_section_content;
@@ -406,8 +560,10 @@
     Array.prototype.forEach.call(document.querySelectorAll('.loaf-helper:not([data-ready])'), function (el) {
       el.setAttribute('data-ready', '1');
       var engine = (el.getAttribute('data-engine') || 'engine/').replace(/\/?$/, '/');
-      fetch(engine + 'fields.json').then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (fields) {
-        Helper.prototype.fields = fields;
+      var get = function (f) { return fetch(engine + f).then(function (r) { return r.json(); }).catch(function () { return null; }); };
+      Promise.all([get('fields.json'), get('languages.json')]).then(function (res) {
+        Helper.prototype.fields = res[0] || {};
+        Helper.prototype.languages = res[1] || null;
         el.loafHelper = new Helper(el);
       });
     });

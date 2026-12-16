@@ -43,3 +43,6 @@
 .loaf-helper details>summary{cursor:pointer;color:#2271b1}
 .loaf-helper .lh-adv{margin:0 0 14px}
 .loaf-helper .lh-preview{margin-top:14px}
+.loaf-helper [hidden]{display:none !important}
+.loaf-helper .lh-img-prev{display:block;max-width:240px;max-height:140px;margin-top:8px;border:1px solid #dcdcde;border-radius:6px;padding:4px;background:#fff}
+.loaf-helper .lh-sub{border-left:3px solid #c3c4c7;padding-left:14px;margin:0 0 14px}
